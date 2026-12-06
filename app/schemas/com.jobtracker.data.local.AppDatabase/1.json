@@ -1,0 +1,124 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "90bdb5253b99a8eeea1b1e870ab4d052",
+    "entities": [
+      {
+        "tableName": "job_applications",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `role_title` TEXT NOT NULL, `company_name` TEXT NOT NULL, `source` TEXT NOT NULL, `job_url` TEXT, `notes` TEXT, `applied_at` INTEGER NOT NULL, `last_updated_at` INTEGER NOT NULL, `stage` TEXT NOT NULL, `received_callback` INTEGER NOT NULL, `interview_mode` TEXT NOT NULL, `interview_at` INTEGER, `follow_up_due_at` INTEGER, `follow_up_sent_at` INTEGER)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "roleTitle",
+            "columnName": "role_title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "companyName",
+            "columnName": "company_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "jobUrl",
+            "columnName": "job_url",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "notes",
+            "columnName": "notes",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "appliedAt",
+            "columnName": "applied_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastUpdatedAt",
+            "columnName": "last_updated_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stage",
+            "columnName": "stage",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "receivedCallback",
+            "columnName": "received_callback",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "interviewMode",
+            "columnName": "interview_mode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "interviewAt",
+            "columnName": "interview_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "followUpDueAt",
+            "columnName": "follow_up_due_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "followUpSentAt",
+            "columnName": "follow_up_sent_at",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_job_applications_applied_at",
+            "unique": false,
+            "columnNames": [
+              "applied_at"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_job_applications_applied_at` ON `${TABLE_NAME}` (`applied_at`)"
+          },
+          {
+            "name": "index_job_applications_stage",
+            "unique": false,
+            "columnNames": [
+              "stage"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_job_applications_stage` ON `${TABLE_NAME}` (`stage`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '90bdb5253b99a8eeea1b1e870ab4d052')"
+    ]
+  }
+}
