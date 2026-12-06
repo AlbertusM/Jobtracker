@@ -34,10 +34,7 @@ class MainActivity : ComponentActivity() {
                 DashboardScreen(
                     viewModel = dashboardViewModel,
                     isDarkTheme = isDarkTheme,
-                    onToggleTheme = { isDarkTheme = !isDarkTheme },
-                    onApplicationClick = { _ ->
-                        // Wired to ApplicationDetailSheet in Phase 2
-                    }
+                    onToggleTheme = { isDarkTheme = !isDarkTheme }
                 )
             }
         }

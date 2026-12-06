@@ -2,6 +2,8 @@ package com.jobtracker.data.repository
 
 import com.jobtracker.data.local.dao.JobApplicationDao
 import com.jobtracker.data.local.entity.ApplicationSource
+import com.jobtracker.data.local.entity.ApplicationStage
+import com.jobtracker.data.local.entity.InterviewMode
 import com.jobtracker.data.local.entity.JobApplicationEntity
 import com.jobtracker.domain.model.ApplicationStats
 import kotlinx.coroutines.flow.Flow
@@ -16,6 +18,9 @@ class JobApplicationRepository(
 ) {
     fun observeAllApplications(): Flow<List<JobApplicationEntity>> =
         dao.observeAllApplications()
+
+    fun observeApplicationById(id: Long): Flow<JobApplicationEntity?> =
+        dao.observeById(id)
 
     fun observeVelocityStats(
         zoneId: ZoneId = ZoneId.systemDefault()
@@ -81,6 +86,33 @@ class JobApplicationRepository(
             notes = notes?.trim()?.takeIf { it.isNotEmpty() }
         )
         return dao.insert(entity)
+    }
+
+    suspend fun updateApplication(
+        existing: JobApplicationEntity,
+        stage: ApplicationStage = existing.stage,
+        receivedCallback: Boolean = existing.receivedCallback,
+        interviewMode: InterviewMode = existing.interviewMode,
+        interviewAt: Long? = existing.interviewAt,
+        notes: String? = existing.notes
+    ) {
+        val resolvedStage = when {
+            interviewMode != InterviewMode.NONE && stage == ApplicationStage.APPLIED ->
+                ApplicationStage.INTERVIEW
+            receivedCallback && stage == ApplicationStage.APPLIED ->
+                ApplicationStage.CALLBACK
+            else -> stage
+        }
+        dao.update(
+            existing.copy(
+                stage = resolvedStage,
+                receivedCallback = receivedCallback,
+                interviewMode = interviewMode,
+                interviewAt = if (interviewMode == InterviewMode.NONE) null else interviewAt,
+                notes = notes?.trim()?.takeIf { it.isNotEmpty() },
+                lastUpdatedAt = System.currentTimeMillis()
+            )
+        )
     }
 
     suspend fun deleteApplication(application: JobApplicationEntity) {

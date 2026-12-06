@@ -35,6 +35,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jobtracker.ui.components.ApplicationCard
+import com.jobtracker.ui.components.ApplicationDetailSheet
+import com.jobtracker.ui.components.FilterBar
 import com.jobtracker.ui.components.LogApplicationSheet
 import com.jobtracker.ui.components.VelocityHeroRow
 
@@ -43,8 +45,7 @@ import com.jobtracker.ui.components.VelocityHeroRow
 fun DashboardScreen(
     viewModel: DashboardViewModel,
     isDarkTheme: Boolean,
-    onToggleTheme: () -> Unit,
-    onApplicationClick: (Long) -> Unit
+    onToggleTheme: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -118,20 +119,35 @@ fun DashboardScreen(
             }
 
             item {
+                FilterBar(
+                    searchQuery = state.searchQuery,
+                    onSearchQueryChange = viewModel::onSearchQueryChange,
+                    selectedQuickFilter = state.selectedQuickFilter,
+                    onQuickFilterSelect = viewModel::onQuickFilterSelect,
+                    selectedSource = state.selectedSource,
+                    onSourceSelect = viewModel::onSourceSelect
+                )
+            }
+
+            item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 8.dp),
+                        .padding(top = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Recent Applications",
+                        text = "Applications",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.weight(1f))
                     Text(
-                        text = "${state.applications.size} logged",
+                        text = if (state.applications.size == state.totalStoredCount) {
+                            "${state.applications.size} logged"
+                        } else {
+                            "${state.applications.size} of ${state.totalStoredCount} shown"
+                        },
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -150,7 +166,11 @@ fun DashboardScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "Tap + Log Application to record your first role.",
+                                text = if (state.totalStoredCount == 0) {
+                                    "Tap + Log Application to record your first role."
+                                } else {
+                                    "No applications match your current search or filter."
+                                },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -164,7 +184,7 @@ fun DashboardScreen(
                 ) { application ->
                     ApplicationCard(
                         application = application,
-                        onClick = { onApplicationClick(application.id) }
+                        onClick = { viewModel.openApplicationDetail(application.id) }
                     )
                 }
             }
@@ -177,6 +197,23 @@ fun DashboardScreen(
             onSave = { role, company, source, appliedAt, url, notes ->
                 viewModel.logApplication(role, company, source, appliedAt, url, notes)
             }
+        )
+    }
+
+    state.selectedApplication?.let { activeApp ->
+        ApplicationDetailSheet(
+            application = activeApp,
+            onDismiss = viewModel::closeApplicationDetail,
+            onSaveChanges = { stage, callback, mode, notes ->
+                viewModel.updateApplicationDetails(
+                    application = activeApp,
+                    stage = stage,
+                    receivedCallback = callback,
+                    interviewMode = mode,
+                    notes = notes
+                )
+            },
+            onDelete = viewModel::deleteApplication
         )
     }
 }

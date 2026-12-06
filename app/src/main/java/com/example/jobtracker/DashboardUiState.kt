@@ -1,10 +1,17 @@
 package com.jobtracker.ui.dashboard
 
+import com.jobtracker.data.local.entity.ApplicationSource
 import com.jobtracker.data.local.entity.JobApplicationEntity
 import com.jobtracker.domain.model.ApplicationStats
+import com.jobtracker.ui.components.QuickFilter
 
 data class DashboardUiState(
     val stats: ApplicationStats = ApplicationStats(),
     val applications: List<JobApplicationEntity> = emptyList(),
+    val totalStoredCount: Int = 0,
+    val searchQuery: String = "",
+    val selectedQuickFilter: QuickFilter = QuickFilter.ALL,
+    val selectedSource: ApplicationSource? = null,
+    val selectedApplication: JobApplicationEntity? = null,
     val isLogSheetOpen: Boolean = false
 )
