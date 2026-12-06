@@ -1,23 +1,19 @@
 package com.jobtracker.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Call
-import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,8 +29,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.jobtracker.data.local.entity.ApplicationStage
 import com.jobtracker.data.local.entity.InterviewMode
 import com.jobtracker.data.local.entity.JobApplicationEntity
+import com.jobtracker.ui.theme.LavenderSurfaceLight
+import com.jobtracker.ui.theme.LavenderTextLight
+import com.jobtracker.ui.theme.MintSurfaceLight
+import com.jobtracker.ui.theme.MintTextLight
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -74,46 +75,35 @@ fun ApplicationCard(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = application.companyName.take(1).uppercase(),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        text = application.companyName,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.primary
                     )
-                }
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = application.roleTitle,
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = application.companyName,
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
                 Text(
                     text = ageLabel,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -122,38 +112,72 @@ fun ApplicationCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                StatusBadge(
+                PillTag(
                     text = application.source.displayName,
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    bg = Color(0xFFEFF6FF),
+                    fg = MaterialTheme.colorScheme.primary
                 )
-                StatusBadge(
-                    text = application.stage.displayName,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+
+                val stageLabel = if (application.stage == ApplicationStage.APPLIED && !application.receivedCallback && application.interviewMode == InterviewMode.NONE) {
+                    "Awaiting Response"
+                } else {
+                    application.stage.displayName
+                }
+                PillTag(
+                    text = stageLabel,
+                    bg = MaterialTheme.colorScheme.surfaceVariant,
+                    fg = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
                 if (application.receivedCallback) {
-                    StatusBadge(
-                        text = "Callback",
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                        icon = Icons.Rounded.Call
+                    PillTag(
+                        text = "Callback Received",
+                        bg = MintSurfaceLight,
+                        fg = MintTextLight,
+                        icon = Icons.Rounded.Check
                     )
                 }
+
                 when (application.interviewMode) {
-                    InterviewMode.ONLINE -> StatusBadge(
+                    InterviewMode.ONLINE -> PillTag(
                         text = "Online Interview",
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        bg = LavenderSurfaceLight,
+                        fg = LavenderTextLight,
                         icon = Icons.Rounded.Videocam
                     )
-                    InterviewMode.IN_PERSON -> StatusBadge(
+                    InterviewMode.IN_PERSON -> PillTag(
                         text = "In-Person Interview",
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        icon = Icons.Rounded.Groups
+                        bg = LavenderSurfaceLight,
+                        fg = LavenderTextLight,
+                        icon = Icons.Rounded.LocationOn
                     )
                     InterviewMode.NONE -> Unit
+                }
+            }
+
+            if (application.interviewMode != InterviewMode.NONE) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = LavenderSurfaceLight.copy(alpha = 0.7f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "●",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = LavenderTextLight
+                        )
+                        Text(
+                            text = "${application.interviewMode.displayName} Interview Scheduled",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = LavenderTextLight
+                        )
+                    }
                 }
             }
         }
@@ -161,18 +185,18 @@ fun ApplicationCard(
 }
 
 @Composable
-private fun StatusBadge(
+private fun PillTag(
     text: String,
-    containerColor: Color,
-    contentColor: Color,
+    bg: Color,
+    fg: Color,
     icon: ImageVector? = null
 ) {
     Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = containerColor
+        shape = RoundedCornerShape(999.dp),
+        color = bg
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -180,15 +204,15 @@ private fun StatusBadge(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = contentColor,
+                    tint = fg,
                     modifier = Modifier.size(13.dp)
                 )
             }
             Text(
                 text = text,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = contentColor
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium,
+                color = fg
             )
         }
     }

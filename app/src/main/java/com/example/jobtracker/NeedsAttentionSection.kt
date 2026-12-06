@@ -1,7 +1,9 @@
 package com.jobtracker.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,10 +11,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.HourglassEmpty
-import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.MailOutline
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -23,12 +26,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jobtracker.data.local.entity.JobApplicationEntity
 import com.jobtracker.domain.AttentionItem
 import com.jobtracker.domain.AttentionReason
+import com.jobtracker.ui.theme.FollowUpAccentLight
+import com.jobtracker.ui.theme.FollowUpBorderLight
+import com.jobtracker.ui.theme.FollowUpSurfaceLight
+import com.jobtracker.ui.theme.StaleAccentLight
+import com.jobtracker.ui.theme.StaleBorderLight
+import com.jobtracker.ui.theme.StaleSurfaceLight
 
 @Composable
 fun NeedsAttentionSection(
@@ -47,147 +58,155 @@ fun NeedsAttentionSection(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                text = "Needs Attention",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.tertiaryContainer
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = items.size.toString(),
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                    style = MaterialTheme.typography.labelSmall,
+                    text = "NEEDS ATTENTION",
+                    style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Spacer(modifier = Modifier.width(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color(0xFFFEF3C7)
+                ) {
+                    Text(
+                        text = items.size.toString(),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = FollowUpAccentLight
+                    )
+                }
             }
+
+            Text(
+                text = "Reminders & 14d Checks",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         items.forEach { item ->
-            AttentionCard(
-                item = item,
-                onMarkFollowUpSent = { onMarkFollowUpSent(item.application) },
-                onSnooze = { days -> onSnooze(item.application, days) },
-                onCloseApplication = { onCloseApplication(item.application) },
-                onClick = { onCardClick(item.application.id) }
-            )
-        }
-    }
-}
+            val isStale = item.reason == AttentionReason.STALE_14_DAYS
+            val cardBg = if (isStale) StaleSurfaceLight else FollowUpSurfaceLight
+            val borderColor = if (isStale) StaleBorderLight else FollowUpBorderLight
+            val accent = if (isStale) StaleAccentLight else FollowUpAccentLight
 
-@Composable
-private fun AttentionCard(
-    item: AttentionItem,
-    onMarkFollowUpSent: () -> Unit,
-    onSnooze: (Long) -> Unit,
-    onCloseApplication: () -> Unit,
-    onClick: () -> Unit
-) {
-    val isStale = item.reason == AttentionReason.STALE_14_DAYS
-    val accentColor = if (isStale) {
-        MaterialTheme.colorScheme.error
-    } else {
-        MaterialTheme.colorScheme.tertiary
-    }
-    val containerColor = if (isStale) {
-        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f)
-    } else {
-        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.28f)
-    }
-
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = containerColor,
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f))
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = if (isStale) {
-                        Icons.Rounded.HourglassEmpty
-                    } else {
-                        Icons.Rounded.NotificationsActive
-                    },
-                    contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    text = if (isStale) {
-                        "14+ days with no response · Close?"
-                    } else {
-                        "Follow-up reminder due (${item.daysSinceApplied}d since applied)"
-                    },
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = accentColor
-                )
-            }
-
-            Column {
-                Text(
-                    text = item.application.roleTitle,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${item.application.companyName} · ${item.application.source.displayName}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Row(
+            Surface(
+                onClick = { onCardClick(item.application.id) },
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                shape = RoundedCornerShape(16.dp),
+                color = cardBg,
+                border = BorderStroke(1.dp, borderColor)
             ) {
-                if (isStale) {
-                    Button(
-                        onClick = onCloseApplication,
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error,
-                            contentColor = MaterialTheme.colorScheme.onError
-                        ),
-                        modifier = Modifier.weight(1f)
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Close Application", style = MaterialTheme.typography.labelMedium)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(accent.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (isStale) {
+                                        Icons.Rounded.Schedule
+                                    } else {
+                                        Icons.Rounded.MailOutline
+                                    },
+                                    contentDescription = null,
+                                    tint = accent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            Text(
+                                text = if (isStale) "14-DAY SILENCE CHECK" else "FOLLOW-UP DUE",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = accent
+                            )
+                        }
+
+                        Text(
+                            text = if (isStale) "${item.daysSinceApplied} days ago" else "${item.daysSinceApplied}d ago",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                    OutlinedButton(
-                        onClick = { onSnooze(7L) },
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text("Keep Open", style = MaterialTheme.typography.labelMedium)
+
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = if (isStale) {
+                                "No response from ${item.application.companyName} — Close application?"
+                            } else {
+                                "Send follow-up to ${item.application.companyName}"
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "${item.application.roleTitle} • via ${item.application.source.displayName}",
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                } else {
-                    Button(
-                        onClick = onMarkFollowUpSent,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Mark Sent", style = MaterialTheme.typography.labelMedium)
-                    }
-                    OutlinedButton(
-                        onClick = { onSnooze(3L) },
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text("Snooze 3d", style = MaterialTheme.typography.labelMedium)
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (isStale) {
+                            Button(
+                                onClick = { onCloseApplication(item.application) },
+                                shape = RoundedCornerShape(999.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = StaleAccentLight,
+                                    contentColor = Color.White
+                                )
+                            ) {
+                                Text("Close Application", style = MaterialTheme.typography.labelLarge)
+                            }
+                            OutlinedButton(
+                                onClick = { onSnooze(item.application, 7L) },
+                                shape = RoundedCornerShape(999.dp)
+                            ) {
+                                Text("Keep Open", style = MaterialTheme.typography.labelLarge)
+                            }
+                        } else {
+                            Button(
+                                onClick = { onMarkFollowUpSent(item.application) },
+                                shape = RoundedCornerShape(999.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = FollowUpAccentLight,
+                                    contentColor = Color.White
+                                )
+                            ) {
+                                Text("Mark Sent", style = MaterialTheme.typography.labelLarge)
+                            }
+                            OutlinedButton(
+                                onClick = { onSnooze(item.application, 3L) },
+                                shape = RoundedCornerShape(999.dp)
+                            ) {
+                                Text("Snooze 3d", style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
                     }
                 }
             }

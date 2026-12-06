@@ -11,12 +11,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.jobtracker.data.local.entity.ApplicationSource
 
@@ -49,7 +52,8 @@ fun FilterBar(
             leadingIcon = {
                 Icon(
                     imageVector = Icons.Rounded.Search,
-                    contentDescription = "Search"
+                    contentDescription = "Search",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             },
             trailingIcon = {
@@ -65,6 +69,7 @@ fun FilterBar(
             modifier = Modifier.fillMaxWidth()
         )
 
+        // Row 1: Status filters
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -72,20 +77,48 @@ fun FilterBar(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             QuickFilter.entries.forEach { filter ->
+                val selected = selectedQuickFilter == filter
                 FilterChip(
-                    selected = selectedQuickFilter == filter,
+                    selected = selected,
                     onClick = { onQuickFilterSelect(filter) },
-                    label = { Text(filter.label) }
+                    label = { Text(filter.label) },
+                    shape = RoundedCornerShape(999.dp),
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                        selectedLabelColor = Color.White
+                    )
                 )
             }
+        }
 
+        // Row 2: Source platform filters
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = selectedSource == null,
+                onClick = { onSourceSelect(null) },
+                label = { Text("All Sources") },
+                shape = RoundedCornerShape(999.dp),
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.onSurface,
+                    selectedLabelColor = MaterialTheme.colorScheme.surface
+                )
+            )
             ApplicationSource.entries.forEach { source ->
+                val selected = selectedSource == source
                 FilterChip(
-                    selected = selectedSource == source,
-                    onClick = {
-                        onSourceSelect(if (selectedSource == source) null else source)
-                    },
-                    label = { Text(source.displayName) }
+                    selected = selected,
+                    onClick = { onSourceSelect(if (selected) null else source) },
+                    label = { Text(source.displayName) },
+                    shape = RoundedCornerShape(999.dp),
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.onSurface,
+                        selectedLabelColor = MaterialTheme.colorScheme.surface
+                    )
                 )
             }
         }

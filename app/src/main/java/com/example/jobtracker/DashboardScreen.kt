@@ -1,5 +1,6 @@
 package com.jobtracker.ui.dashboard
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,19 +11,25 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,8 +37,13 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -42,6 +54,8 @@ import com.jobtracker.ui.components.FilterBar
 import com.jobtracker.ui.components.InsightsAndBackupSheet
 import com.jobtracker.ui.components.LogApplicationSheet
 import com.jobtracker.ui.components.NeedsAttentionSection
+import com.jobtracker.ui.components.QuickFilter
+import com.jobtracker.ui.components.ResponseSummaryRow
 import com.jobtracker.ui.components.VelocityHeroRow
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -53,6 +67,7 @@ fun DashboardScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -63,13 +78,28 @@ fun DashboardScreen(
                 ),
                 title = {
                     Column {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(9.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF10B981))
+                            )
+                            Text(
+                                text = "JobTracker",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                         Text(
-                            text = "JobTracker",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                        Text(
-                            text = "${state.stats.totalCount} total applications tracked",
+                            text = if (selectedTab == 0) {
+                                "Command Center • Active Pipeline"
+                            } else {
+                                "All Tracked Applications"
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -107,10 +137,38 @@ fun DashboardScreen(
                 text = {
                     Text(
                         text = "Log Application",
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             )
+        },
+        bottomBar = {
+            NavigationBar(
+                containerColor = MaterialTheme.colorScheme.surface
+            ) {
+                NavigationBarItem(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Rounded.GridView,
+                            contentDescription = null
+                        )
+                    },
+                    label = { Text("Overview") }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Description,
+                            contentDescription = null
+                        )
+                    },
+                    label = { Text("Applications") }
+                )
+            }
         }
     ) { innerPadding ->
         LazyColumn(
@@ -121,94 +179,144 @@ fun DashboardScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = 8.dp,
-                bottom = 96.dp
+                bottom = 92.dp
             ),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            item {
-                VelocityHeroRow(stats = state.stats)
-            }
-
-            if (state.attentionItems.isNotEmpty()) {
+            if (selectedTab == 0) {
                 item {
-                    NeedsAttentionSection(
-                        items = state.attentionItems,
-                        onMarkFollowUpSent = viewModel::markFollowUpSent,
-                        onSnooze = viewModel::snoozeFollowUp,
-                        onCloseApplication = viewModel::closeApplication,
-                        onCardClick = viewModel::openApplicationDetail
-                    )
-                }
-            }
-
-            item {
-                FilterBar(
-                    searchQuery = state.searchQuery,
-                    onSearchQueryChange = viewModel::onSearchQueryChange,
-                    selectedQuickFilter = state.selectedQuickFilter,
-                    onQuickFilterSelect = viewModel::onQuickFilterSelect,
-                    selectedSource = state.selectedSource,
-                    onSourceSelect = viewModel::onSourceSelect
-                )
-            }
-
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Applications",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.weight(1f))
-                    Text(
-                        text = if (state.applications.size == state.totalStoredCount) {
-                            "${state.applications.size} logged"
-                        } else {
-                            "${state.applications.size} of ${state.totalStoredCount} shown"
-                        },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            if (state.applications.isEmpty()) {
-                item {
-                    Surface(
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surface
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            modifier = Modifier.padding(28.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = if (state.totalStoredCount == 0) {
-                                    "Tap + Log Application to record your first role."
-                                } else {
-                                    "No applications match your current search or filter."
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        Text(
+                            text = "APPLICATION VELOCITY",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "Live Pace",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+
+                item {
+                    VelocityHeroRow(stats = state.stats)
+                }
+
+                item {
+                    ResponseSummaryRow(
+                        callbacksCount = state.insights.callbackCount,
+                        interviewsCount = state.insights.interviewCount,
+                        onCallbacksClick = {
+                            viewModel.onQuickFilterSelect(QuickFilter.CALLBACKS)
+                            selectedTab = 1
+                        },
+                        onInterviewsClick = {
+                            viewModel.onQuickFilterSelect(QuickFilter.INTERVIEWS)
+                            selectedTab = 1
                         }
+                    )
+                }
+
+                if (state.attentionItems.isNotEmpty()) {
+                    item {
+                        NeedsAttentionSection(
+                            items = state.attentionItems,
+                            onMarkFollowUpSent = viewModel::markFollowUpSent,
+                            onSnooze = viewModel::snoozeFollowUp,
+                            onCloseApplication = viewModel::closeApplication,
+                            onCardClick = viewModel::openApplicationDetail
+                        )
+                    }
+                }
+
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "RECENT & UPCOMING",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "View all →",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+
+                if (state.applications.isEmpty()) {
+                    item {
+                        EmptyApplicationsCard("Tap + Log Application to record your first role.")
+                    }
+                } else {
+                    items(
+                        items = state.applications.take(5),
+                        key = { it.id }
+                    ) { application ->
+                        ApplicationCard(
+                            application = application,
+                            onClick = { viewModel.openApplicationDetail(application.id) }
+                        )
                     }
                 }
             } else {
-                items(
-                    items = state.applications,
-                    key = { it.id }
-                ) { application ->
-                    ApplicationCard(
-                        application = application,
-                        onClick = { viewModel.openApplicationDetail(application.id) }
+                item {
+                    FilterBar(
+                        searchQuery = state.searchQuery,
+                        onSearchQueryChange = viewModel::onSearchQueryChange,
+                        selectedQuickFilter = state.selectedQuickFilter,
+                        onQuickFilterSelect = viewModel::onQuickFilterSelect,
+                        selectedSource = state.selectedSource,
+                        onSourceSelect = viewModel::onSourceSelect
                     )
+                }
+
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "Showing ${state.applications.size} applications",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
+                }
+
+                if (state.applications.isEmpty()) {
+                    item {
+                        EmptyApplicationsCard(
+                            if (state.totalStoredCount == 0) {
+                                "Tap + Log Application to record your first role."
+                            } else {
+                                "No applications match your current search or filter."
+                            }
+                        )
+                    }
+                } else {
+                    items(
+                        items = state.applications,
+                        key = { it.id }
+                    ) { application ->
+                        ApplicationCard(
+                            application = application,
+                            onClick = { viewModel.openApplicationDetail(application.id) }
+                        )
+                    }
                 }
             }
         }
@@ -257,5 +365,26 @@ fun DashboardScreen(
                 viewModel.importFromUri(context.contentResolver, uri)
             }
         )
+    }
+}
+
+@Composable
+private fun EmptyApplicationsCard(message: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Box(
+            modifier = Modifier.padding(28.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
