@@ -5,6 +5,7 @@ import com.jobtracker.data.local.entity.ApplicationSource
 import com.jobtracker.data.local.entity.ApplicationStage
 import com.jobtracker.data.local.entity.InterviewMode
 import com.jobtracker.data.local.entity.JobApplicationEntity
+import com.jobtracker.domain.ReminderEvaluator
 import com.jobtracker.domain.model.ApplicationStats
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -12,6 +13,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
+import java.util.concurrent.TimeUnit
 
 class JobApplicationRepository(
     private val dao: JobApplicationDao
@@ -82,6 +84,7 @@ class JobApplicationRepository(
             source = source,
             appliedAt = appliedAt,
             lastUpdatedAt = appliedAt,
+            followUpDueAt = appliedAt + ReminderEvaluator.DEFAULT_FOLLOW_UP_DELAY_MS,
             jobUrl = jobUrl?.trim()?.takeIf { it.isNotEmpty() },
             notes = notes?.trim()?.takeIf { it.isNotEmpty() }
         )
@@ -94,6 +97,7 @@ class JobApplicationRepository(
         receivedCallback: Boolean = existing.receivedCallback,
         interviewMode: InterviewMode = existing.interviewMode,
         interviewAt: Long? = existing.interviewAt,
+        followUpDueAt: Long? = existing.followUpDueAt,
         notes: String? = existing.notes
     ) {
         val resolvedStage = when {
@@ -103,14 +107,57 @@ class JobApplicationRepository(
                 ApplicationStage.CALLBACK
             else -> stage
         }
+        val clearFollowUp = resolvedStage == ApplicationStage.CLOSED ||
+                resolvedStage == ApplicationStage.OFFER ||
+                interviewMode != InterviewMode.NONE
+
         dao.update(
             existing.copy(
                 stage = resolvedStage,
                 receivedCallback = receivedCallback,
                 interviewMode = interviewMode,
                 interviewAt = if (interviewMode == InterviewMode.NONE) null else interviewAt,
+                followUpDueAt = if (clearFollowUp) null else followUpDueAt,
                 notes = notes?.trim()?.takeIf { it.isNotEmpty() },
                 lastUpdatedAt = System.currentTimeMillis()
+            )
+        )
+    }
+
+    suspend fun markFollowUpSent(application: JobApplicationEntity) {
+        val now = System.currentTimeMillis()
+        val nextStage = if (application.stage == ApplicationStage.APPLIED) {
+            ApplicationStage.FOLLOW_UP_SENT
+        } else {
+            application.stage
+        }
+        dao.update(
+            application.copy(
+                stage = nextStage,
+                followUpSentAt = now,
+                followUpDueAt = null,
+                lastUpdatedAt = now
+            )
+        )
+    }
+
+    suspend fun snoozeFollowUp(application: JobApplicationEntity, days: Long = 3L) {
+        val now = System.currentTimeMillis()
+        dao.update(
+            application.copy(
+                followUpDueAt = now + TimeUnit.DAYS.toMillis(days),
+                lastUpdatedAt = now
+            )
+        )
+    }
+
+    suspend fun closeApplication(application: JobApplicationEntity) {
+        val now = System.currentTimeMillis()
+        dao.update(
+            application.copy(
+                stage = ApplicationStage.CLOSED,
+                followUpDueAt = null,
+                lastUpdatedAt = now
             )
         )
     }

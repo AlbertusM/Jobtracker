@@ -7,6 +7,8 @@ import com.jobtracker.data.local.entity.ApplicationStage
 import com.jobtracker.data.local.entity.InterviewMode
 import com.jobtracker.data.local.entity.JobApplicationEntity
 import com.jobtracker.data.repository.JobApplicationRepository
+import com.jobtracker.domain.ReminderEvaluator
+import com.jobtracker.domain.model.ApplicationStats
 import com.jobtracker.ui.components.QuickFilter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -34,7 +36,7 @@ class DashboardViewModel(
         selectedApplicationId,
         isLogSheetOpen
     ) { values ->
-        val stats = values[0] as com.jobtracker.domain.model.ApplicationStats
+        val stats = values[0] as ApplicationStats
         @Suppress("UNCHECKED_CAST")
         val allApps = values[1] as List<JobApplicationEntity>
         val query = (values[2] as String).trim().lowercase()
@@ -42,6 +44,8 @@ class DashboardViewModel(
         val sourceFilter = values[4] as ApplicationSource?
         val detailId = values[5] as Long?
         val sheetOpen = values[6] as Boolean
+
+        val attentionItems = ReminderEvaluator.evaluate(allApps)
 
         val filtered = allApps.filter { app ->
             val matchesQuery = query.isEmpty() ||
@@ -65,6 +69,7 @@ class DashboardViewModel(
 
         DashboardUiState(
             stats = stats,
+            attentionItems = attentionItems,
             applications = filtered,
             totalStoredCount = allApps.size,
             searchQuery = values[2] as String,
@@ -130,6 +135,7 @@ class DashboardViewModel(
         stage: ApplicationStage,
         receivedCallback: Boolean,
         interviewMode: InterviewMode,
+        followUpDueAt: Long?,
         notes: String?
     ) {
         viewModelScope.launch {
@@ -138,9 +144,31 @@ class DashboardViewModel(
                 stage = stage,
                 receivedCallback = receivedCallback,
                 interviewMode = interviewMode,
+                followUpDueAt = followUpDueAt,
                 notes = notes
             )
             selectedApplicationId.value = null
+        }
+    }
+
+    fun markFollowUpSent(application: JobApplicationEntity) {
+        viewModelScope.launch {
+            repository.markFollowUpSent(application)
+            if (selectedApplicationId.value == application.id) {
+                selectedApplicationId.value = null
+            }
+        }
+    }
+
+    fun snoozeFollowUp(application: JobApplicationEntity, days: Long) {
+        viewModelScope.launch {
+            repository.snoozeFollowUp(application, days)
+        }
+    }
+
+    fun closeApplication(application: JobApplicationEntity) {
+        viewModelScope.launch {
+            repository.closeApplication(application)
         }
     }
 

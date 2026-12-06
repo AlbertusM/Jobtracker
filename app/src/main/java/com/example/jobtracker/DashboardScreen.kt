@@ -38,6 +38,7 @@ import com.jobtracker.ui.components.ApplicationCard
 import com.jobtracker.ui.components.ApplicationDetailSheet
 import com.jobtracker.ui.components.FilterBar
 import com.jobtracker.ui.components.LogApplicationSheet
+import com.jobtracker.ui.components.NeedsAttentionSection
 import com.jobtracker.ui.components.VelocityHeroRow
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -112,10 +113,22 @@ fun DashboardScreen(
                 top = 8.dp,
                 bottom = 96.dp
             ),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
                 VelocityHeroRow(stats = state.stats)
+            }
+
+            if (state.attentionItems.isNotEmpty()) {
+                item {
+                    NeedsAttentionSection(
+                        items = state.attentionItems,
+                        onMarkFollowUpSent = viewModel::markFollowUpSent,
+                        onSnooze = viewModel::snoozeFollowUp,
+                        onCloseApplication = viewModel::closeApplication,
+                        onCardClick = viewModel::openApplicationDetail
+                    )
+                }
             }
 
             item {
@@ -204,15 +217,17 @@ fun DashboardScreen(
         ApplicationDetailSheet(
             application = activeApp,
             onDismiss = viewModel::closeApplicationDetail,
-            onSaveChanges = { stage, callback, mode, notes ->
+            onSaveChanges = { stage, callback, mode, followUpDueAt, notes ->
                 viewModel.updateApplicationDetails(
                     application = activeApp,
                     stage = stage,
                     receivedCallback = callback,
                     interviewMode = mode,
+                    followUpDueAt = followUpDueAt,
                     notes = notes
                 )
             },
+            onMarkFollowUpSent = viewModel::markFollowUpSent,
             onDelete = viewModel::deleteApplication
         )
     }

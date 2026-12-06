@@ -35,6 +35,10 @@ import androidx.compose.ui.unit.dp
 import com.jobtracker.data.local.entity.ApplicationStage
 import com.jobtracker.data.local.entity.InterviewMode
 import com.jobtracker.data.local.entity.JobApplicationEntity
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.concurrent.TimeUnit
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -45,8 +49,10 @@ fun ApplicationDetailSheet(
         stage: ApplicationStage,
         receivedCallback: Boolean,
         interviewMode: InterviewMode,
+        followUpDueAt: Long?,
         notes: String?
     ) -> Unit,
+    onMarkFollowUpSent: (JobApplicationEntity) -> Unit,
     onDelete: (JobApplicationEntity) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -54,7 +60,10 @@ fun ApplicationDetailSheet(
     var stage by remember(application.id) { mutableStateOf(application.stage) }
     var receivedCallback by remember(application.id) { mutableStateOf(application.receivedCallback) }
     var interviewMode by remember(application.id) { mutableStateOf(application.interviewMode) }
+    var followUpDueAt by remember(application.id) { mutableStateOf(application.followUpDueAt) }
     var notes by remember(application.id) { mutableStateOf(application.notes.orEmpty()) }
+
+    val dateFormatter = remember { DateTimeFormatter.ofPattern("MMM d, yyyy") }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -136,6 +145,55 @@ fun ApplicationDetailSheet(
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
+                    text = "Follow-Up Reminder",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                val statusText = followUpDueAt?.let { due ->
+                    val formatted = Instant.ofEpochMilli(due)
+                        .atZone(ZoneId.systemDefault())
+                        .toLocalDate()
+                        .format(dateFormatter)
+                    "Scheduled for $formatted"
+                } ?: if (application.followUpSentAt != null) {
+                    "Follow-up already sent"
+                } else {
+                    "No active follow-up reminder"
+                }
+                Text(
+                    text = statusText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            followUpDueAt = System.currentTimeMillis() + TimeUnit.DAYS.toMillis(3)
+                        },
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("Remind in 3d")
+                    }
+                    OutlinedButton(
+                        onClick = { onMarkFollowUpSent(application) },
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("Mark Sent")
+                    }
+                    if (followUpDueAt != null) {
+                        OutlinedButton(
+                            onClick = { followUpDueAt = null },
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("Clear")
+                        }
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
                     text = "Pipeline Stage",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
@@ -167,7 +225,7 @@ fun ApplicationDetailSheet(
 
             Button(
                 onClick = {
-                    onSaveChanges(stage, receivedCallback, interviewMode, notes)
+                    onSaveChanges(stage, receivedCallback, interviewMode, followUpDueAt, notes)
                 },
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier

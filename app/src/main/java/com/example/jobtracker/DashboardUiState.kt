@@ -2,11 +2,13 @@ package com.jobtracker.ui.dashboard
 
 import com.jobtracker.data.local.entity.ApplicationSource
 import com.jobtracker.data.local.entity.JobApplicationEntity
+import com.jobtracker.domain.AttentionItem
 import com.jobtracker.domain.model.ApplicationStats
 import com.jobtracker.ui.components.QuickFilter
 
 data class DashboardUiState(
     val stats: ApplicationStats = ApplicationStats(),
+    val attentionItems: List<AttentionItem> = emptyList(),
     val applications: List<JobApplicationEntity> = emptyList(),
     val totalStoredCount: Int = 0,
     val searchQuery: String = "",

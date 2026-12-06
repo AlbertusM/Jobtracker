@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.room.Room
 import com.jobtracker.data.local.AppDatabase
 import com.jobtracker.data.repository.JobApplicationRepository
+import com.jobtracker.reminders.NotificationHelper
+import com.jobtracker.reminders.ReminderCheckWorker
 
 class JobTrackerApp : Application() {
 
@@ -17,5 +19,11 @@ class JobTrackerApp : Application() {
 
     val repository: JobApplicationRepository by lazy {
         JobApplicationRepository(database.jobApplicationDao())
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        NotificationHelper.createChannel(this)
+        ReminderCheckWorker.scheduleDaily(this)
     }
 }
