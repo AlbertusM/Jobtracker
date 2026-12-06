@@ -9,6 +9,7 @@ import com.jobtracker.domain.ReminderEvaluator
 import com.jobtracker.domain.model.ApplicationStats
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
@@ -160,6 +161,23 @@ class JobApplicationRepository(
                 lastUpdatedAt = now
             )
         )
+    }
+
+    suspend fun importApplications(incoming: List<JobApplicationEntity>): Int {
+        if (incoming.isEmpty()) return 0
+        val existingKeys = dao.observeAllApplications().first()
+            .map { "${it.roleTitle.lowercase()}|${it.companyName.lowercase()}|${it.appliedAt}" }
+            .toHashSet()
+
+        var importedCount = 0
+        incoming.forEach { item ->
+            val key = "${item.roleTitle.lowercase()}|${item.companyName.lowercase()}|${item.appliedAt}"
+            if (existingKeys.add(key)) {
+                dao.insert(item.copy(id = 0L))
+                importedCount++
+            }
+        }
+        return importedCount
     }
 
     suspend fun deleteApplication(application: JobApplicationEntity) {

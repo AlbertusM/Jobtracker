@@ -1,27 +1,36 @@
 package com.jobtracker.ui.dashboard
 
+import android.content.ContentResolver
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jobtracker.data.backup.ApplicationBackupManager
 import com.jobtracker.data.local.entity.ApplicationSource
 import com.jobtracker.data.local.entity.ApplicationStage
 import com.jobtracker.data.local.entity.InterviewMode
 import com.jobtracker.data.local.entity.JobApplicationEntity
 import com.jobtracker.data.repository.JobApplicationRepository
+import com.jobtracker.domain.InsightsCalculator
 import com.jobtracker.domain.ReminderEvaluator
 import com.jobtracker.domain.model.ApplicationStats
 import com.jobtracker.ui.components.QuickFilter
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class DashboardViewModel(
     private val repository: JobApplicationRepository
 ) : ViewModel() {
 
     private val isLogSheetOpen = MutableStateFlow(false)
+    private val isInsightsSheetOpen = MutableStateFlow(false)
+    private val backupStatusMessage = MutableStateFlow<String?>(null)
     private val searchQuery = MutableStateFlow("")
     private val selectedQuickFilter = MutableStateFlow(QuickFilter.ALL)
     private val selectedSource = MutableStateFlow<ApplicationSource?>(null)
@@ -34,7 +43,9 @@ class DashboardViewModel(
         selectedQuickFilter,
         selectedSource,
         selectedApplicationId,
-        isLogSheetOpen
+        isLogSheetOpen,
+        isInsightsSheetOpen,
+        backupStatusMessage
     ) { values ->
         val stats = values[0] as ApplicationStats
         @Suppress("UNCHECKED_CAST")
@@ -43,9 +54,12 @@ class DashboardViewModel(
         val quickFilter = values[3] as QuickFilter
         val sourceFilter = values[4] as ApplicationSource?
         val detailId = values[5] as Long?
-        val sheetOpen = values[6] as Boolean
+        val logOpen = values[6] as Boolean
+        val insightsOpen = values[7] as Boolean
+        val statusMsg = values[8] as String?
 
         val attentionItems = ReminderEvaluator.evaluate(allApps)
+        val insights = InsightsCalculator.calculate(allApps)
 
         val filtered = allApps.filter { app ->
             val matchesQuery = query.isEmpty() ||
@@ -69,6 +83,7 @@ class DashboardViewModel(
 
         DashboardUiState(
             stats = stats,
+            insights = insights,
             attentionItems = attentionItems,
             applications = filtered,
             totalStoredCount = allApps.size,
@@ -76,7 +91,9 @@ class DashboardViewModel(
             selectedQuickFilter = quickFilter,
             selectedSource = sourceFilter,
             selectedApplication = activeDetailApp,
-            isLogSheetOpen = sheetOpen
+            isLogSheetOpen = logOpen,
+            isInsightsSheetOpen = insightsOpen,
+            backupStatusMessage = statusMsg
         )
     }.stateIn(
         scope = viewModelScope,
@@ -86,6 +103,11 @@ class DashboardViewModel(
 
     fun setLogSheetOpen(open: Boolean) {
         isLogSheetOpen.value = open
+    }
+
+    fun setInsightsSheetOpen(open: Boolean) {
+        if (!open) backupStatusMessage.value = null
+        isInsightsSheetOpen.value = open
     }
 
     fun openApplicationDetail(id: Long) {
@@ -176,6 +198,70 @@ class DashboardViewModel(
         viewModelScope.launch {
             repository.deleteApplication(application)
             selectedApplicationId.value = null
+        }
+    }
+
+    fun exportJsonToUri(contentResolver: ContentResolver, uri: Uri) {
+        viewModelScope.launch {
+            runCatching {
+                val apps = repository.observeAllApplications().first()
+                val payload = ApplicationBackupManager.toJson(apps)
+                withContext(Dispatchers.IO) {
+                    contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
+                        it.write(payload)
+                    }
+                }
+                apps.size
+            }.onSuccess { count ->
+                backupStatusMessage.value = "Exported $count applications to JSON."
+            }.onFailure { err ->
+                backupStatusMessage.value = "JSON export failed: ${err.localizedMessage}"
+            }
+        }
+    }
+
+    fun exportCsvToUri(contentResolver: ContentResolver, uri: Uri) {
+        viewModelScope.launch {
+            runCatching {
+                val apps = repository.observeAllApplications().first()
+                val payload = ApplicationBackupManager.toCsv(apps)
+                withContext(Dispatchers.IO) {
+                    contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
+                        it.write(payload)
+                    }
+                }
+                apps.size
+            }.onSuccess { count ->
+                backupStatusMessage.value = "Exported $count applications to CSV."
+            }.onFailure { err ->
+                backupStatusMessage.value = "CSV export failed: ${err.localizedMessage}"
+            }
+        }
+    }
+
+    fun importFromUri(contentResolver: ContentResolver, uri: Uri) {
+        viewModelScope.launch {
+            runCatching {
+                val text = withContext(Dispatchers.IO) {
+                    contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
+                        it.readText()
+                    }.orEmpty()
+                }
+                val parsed = if (text.trimStart().startsWith("{") || text.trimStart().startsWith("[")) {
+                    ApplicationBackupManager.fromJson(text)
+                } else {
+                    ApplicationBackupManager.fromCsv(text)
+                }
+                repository.importApplications(parsed)
+            }.onSuccess { imported ->
+                backupStatusMessage.value = if (imported > 0) {
+                    "Imported $imported new applications."
+                } else {
+                    "No new records imported (all entries already exist or file was empty)."
+                }
+            }.onFailure { err ->
+                backupStatusMessage.value = "Import failed: ${err.localizedMessage}"
+            }
         }
     }
 }

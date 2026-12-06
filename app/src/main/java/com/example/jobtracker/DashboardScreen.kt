@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -31,12 +32,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jobtracker.ui.components.ApplicationCard
 import com.jobtracker.ui.components.ApplicationDetailSheet
 import com.jobtracker.ui.components.FilterBar
+import com.jobtracker.ui.components.InsightsAndBackupSheet
 import com.jobtracker.ui.components.LogApplicationSheet
 import com.jobtracker.ui.components.NeedsAttentionSection
 import com.jobtracker.ui.components.VelocityHeroRow
@@ -49,6 +52,7 @@ fun DashboardScreen(
     onToggleTheme: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -72,6 +76,12 @@ fun DashboardScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { viewModel.setInsightsSheetOpen(true) }) {
+                        Icon(
+                            imageVector = Icons.Rounded.BarChart,
+                            contentDescription = "Insights and backup"
+                        )
+                    }
                     IconButton(onClick = onToggleTheme) {
                         Icon(
                             imageVector = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
@@ -229,6 +239,23 @@ fun DashboardScreen(
             },
             onMarkFollowUpSent = viewModel::markFollowUpSent,
             onDelete = viewModel::deleteApplication
+        )
+    }
+
+    if (state.isInsightsSheetOpen) {
+        InsightsAndBackupSheet(
+            insights = state.insights,
+            backupStatusMessage = state.backupStatusMessage,
+            onDismiss = { viewModel.setInsightsSheetOpen(false) },
+            onExportJsonToUri = { uri ->
+                viewModel.exportJsonToUri(context.contentResolver, uri)
+            },
+            onExportCsvToUri = { uri ->
+                viewModel.exportCsvToUri(context.contentResolver, uri)
+            },
+            onImportFromUri = { uri ->
+                viewModel.importFromUri(context.contentResolver, uri)
+            }
         )
     }
 }
