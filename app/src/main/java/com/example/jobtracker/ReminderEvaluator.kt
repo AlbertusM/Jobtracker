@@ -13,11 +13,12 @@ enum class AttentionReason {
 data class AttentionItem(
     val application: JobApplicationEntity,
     val reason: AttentionReason,
-    val daysSinceApplied: Int
+    val daysSinceApplied: Long
 )
 
 object ReminderEvaluator {
     val DEFAULT_FOLLOW_UP_DELAY_MS: Long = TimeUnit.DAYS.toMillis(4)
+    val POST_VIEW_FOLLOW_UP_DELAY_MS: Long = TimeUnit.DAYS.toMillis(3)
     val STALE_THRESHOLD_MS: Long = TimeUnit.DAYS.toMillis(14)
 
     fun evaluate(
@@ -25,21 +26,18 @@ object ReminderEvaluator {
         nowMillis: Long = System.currentTimeMillis()
     ): List<AttentionItem> {
         return applications.mapNotNull { app ->
-            if (app.stage == ApplicationStage.CLOSED || app.stage == ApplicationStage.OFFER) {
+            if (app.stage == ApplicationStage.CLOSED ||
+                app.stage == ApplicationStage.OFFER ||
+                app.receivedCallback ||
+                app.interviewMode != InterviewMode.NONE
+            ) {
                 return@mapNotNull null
             }
 
-            val daysSinceApplied = TimeUnit.MILLISECONDS
-                .toDays((nowMillis - app.appliedAt).coerceAtLeast(0L))
-                .toInt()
+            val elapsedSinceApplied = (nowMillis - app.appliedAt).coerceAtLeast(0L)
+            val daysSinceApplied = TimeUnit.MILLISECONDS.toDays(elapsedSinceApplied)
 
-            val hasActiveProgress = app.receivedCallback ||
-                    app.interviewMode != InterviewMode.NONE ||
-                    app.stage == ApplicationStage.CALLBACK ||
-                    app.stage == ApplicationStage.INTERVIEW
-
-            // 1. Check 14-day no-response threshold first
-            if (!hasActiveProgress && (nowMillis - app.lastUpdatedAt) >= STALE_THRESHOLD_MS) {
+            if (elapsedSinceApplied >= STALE_THRESHOLD_MS) {
                 return@mapNotNull AttentionItem(
                     application = app,
                     reason = AttentionReason.STALE_14_DAYS,
@@ -47,9 +45,8 @@ object ReminderEvaluator {
                 )
             }
 
-            // 2. Check due follow-up reminder
             val dueAt = app.followUpDueAt
-            if (dueAt != null && nowMillis >= dueAt) {
+            if (dueAt != null && nowMillis >= dueAt && app.followUpSentAt == null) {
                 return@mapNotNull AttentionItem(
                     application = app,
                     reason = AttentionReason.FOLLOW_UP_DUE,
@@ -58,6 +55,9 @@ object ReminderEvaluator {
             }
 
             null
-        }.sortedByDescending { it.reason == AttentionReason.STALE_14_DAYS }
+        }.sortedWith(
+            compareBy<AttentionItem> { it.reason != AttentionReason.FOLLOW_UP_DUE }
+                .thenByDescending { it.daysSinceApplied }
+        )
     }
 }

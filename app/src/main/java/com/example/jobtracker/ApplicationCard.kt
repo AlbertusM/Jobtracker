@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -39,6 +40,7 @@ import com.jobtracker.ui.theme.MintTextLight
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -48,17 +50,44 @@ fun ApplicationCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val zoneId = remember { ZoneId.systemDefault() }
+
     val daysAgo = remember(application.appliedAt) {
         val appliedDate = Instant.ofEpochMilli(application.appliedAt)
-            .atZone(ZoneId.systemDefault())
+            .atZone(zoneId)
             .toLocalDate()
-        ChronoUnit.DAYS.between(appliedDate, LocalDate.now()).coerceAtLeast(0)
+        ChronoUnit.DAYS.between(appliedDate, LocalDate.now(zoneId)).coerceAtLeast(0)
     }
 
     val ageLabel = when (daysAgo) {
         0L -> "Today"
         1L -> "1d ago"
         else -> "${daysAgo}d ago"
+    }
+
+    val viewedLabel = remember(application.viewedAt) {
+        application.viewedAt?.let { millis ->
+            val shortDate = Instant.ofEpochMilli(millis)
+                .atZone(zoneId)
+                .toLocalDate()
+                .format(DateTimeFormatter.ofPattern("MMM d"))
+            "Viewed · $shortDate"
+        }
+    }
+
+    val interviewSummary = remember(
+        application.interviewMode,
+        application.interviewAt,
+        application.interviewLocation
+    ) {
+        if (application.interviewMode == InterviewMode.NONE) return@remember null
+        val dateTimePart = application.interviewAt?.let { millis ->
+            Instant.ofEpochMilli(millis)
+                .atZone(zoneId)
+                .format(DateTimeFormatter.ofPattern("EEE, MMM d · h:mm a"))
+        } ?: "${application.interviewMode.displayName} Interview Scheduled"
+        val loc = application.interviewLocation?.trim().orEmpty()
+        if (loc.isNotEmpty()) "$dateTimePart ($loc)" else dateTimePart
     }
 
     Surface(
@@ -118,8 +147,12 @@ fun ApplicationCard(
                     fg = MaterialTheme.colorScheme.primary
                 )
 
-                val stageLabel = if (application.stage == ApplicationStage.APPLIED && !application.receivedCallback && application.interviewMode == InterviewMode.NONE) {
-                    "Awaiting Response"
+                val stageLabel = if (
+                    application.stage == ApplicationStage.APPLIED &&
+                    !application.receivedCallback &&
+                    application.interviewMode == InterviewMode.NONE
+                ) {
+                    if (viewedLabel != null) "Application Viewed" else "Awaiting Response"
                 } else {
                     application.stage.displayName
                 }
@@ -128,6 +161,15 @@ fun ApplicationCard(
                     bg = MaterialTheme.colorScheme.surfaceVariant,
                     fg = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                if (viewedLabel != null) {
+                    PillTag(
+                        text = viewedLabel,
+                        bg = Color(0xFFE0F2FE),
+                        fg = Color(0xFF0369A1),
+                        icon = Icons.Rounded.Visibility
+                    )
+                }
 
                 if (application.receivedCallback) {
                     PillTag(
@@ -155,7 +197,7 @@ fun ApplicationCard(
                 }
             }
 
-            if (application.interviewMode != InterviewMode.NONE) {
+            if (interviewSummary != null) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = LavenderSurfaceLight.copy(alpha = 0.7f),
@@ -172,7 +214,7 @@ fun ApplicationCard(
                             color = LavenderTextLight
                         )
                         Text(
-                            text = "${application.interviewMode.displayName} Interview Scheduled",
+                            text = interviewSummary,
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
                             color = LavenderTextLight

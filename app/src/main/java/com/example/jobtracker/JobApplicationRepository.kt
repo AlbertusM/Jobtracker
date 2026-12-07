@@ -95,6 +95,7 @@ class JobApplicationRepository(
     suspend fun updateApplication(
         existing: JobApplicationEntity,
         stage: ApplicationStage = existing.stage,
+        viewedAt: Long? = existing.viewedAt,
         receivedCallback: Boolean = existing.receivedCallback,
         interviewMode: InterviewMode = existing.interviewMode,
         interviewAt: Long? = existing.interviewAt,
@@ -113,9 +114,20 @@ class JobApplicationRepository(
                 resolvedStage == ApplicationStage.OFFER ||
                 interviewMode != InterviewMode.NONE
 
+        // If newly marked viewed and no callback/interview/follow-up sent yet, schedule a 3-day post-view follow-up
+        val computedFollowUpDue = when {
+            clearFollowUp -> null
+            existing.viewedAt == null && viewedAt != null && existing.followUpSentAt == null -> {
+                val threeDaysAfterView = viewedAt + ReminderEvaluator.POST_VIEW_FOLLOW_UP_DELAY_MS
+                minOf(followUpDueAt ?: threeDaysAfterView, threeDaysAfterView)
+            }
+            else -> followUpDueAt
+        }
+
         dao.update(
             existing.copy(
                 stage = resolvedStage,
+                viewedAt = viewedAt,
                 receivedCallback = receivedCallback,
                 interviewMode = interviewMode,
                 interviewAt = if (interviewMode == InterviewMode.NONE) null else interviewAt,
@@ -124,7 +136,7 @@ class JobApplicationRepository(
                 } else {
                     interviewLocation?.trim()?.takeIf { it.isNotEmpty() }
                 },
-                followUpDueAt = if (clearFollowUp) null else followUpDueAt,
+                followUpDueAt = computedFollowUpDue,
                 notes = notes?.trim()?.takeIf { it.isNotEmpty() },
                 lastUpdatedAt = System.currentTimeMillis()
             )

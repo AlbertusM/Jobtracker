@@ -40,6 +40,9 @@ data class JobApplicationEntity(
     @ColumnInfo(name = "stage")
     val stage: ApplicationStage = ApplicationStage.APPLIED,
 
+    @ColumnInfo(name = "viewed_at")
+    val viewedAt: Long? = null,
+
     @ColumnInfo(name = "received_callback")
     val receivedCallback: Boolean = false,
 

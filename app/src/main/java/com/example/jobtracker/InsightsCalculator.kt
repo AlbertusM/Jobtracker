@@ -23,11 +23,13 @@ data class MonthlyHistoryItem(
 
 data class ApplicationInsights(
     val totalCount: Int = 0,
+    val viewedCount: Int = 0,
     val callbackCount: Int = 0,
     val interviewCount: Int = 0,
     val onlineInterviewCount: Int = 0,
     val inPersonInterviewCount: Int = 0,
     val closedCount: Int = 0,
+    val viewRatePercent: Int = 0,
     val callbackRatePercent: Int = 0,
     val interviewRatePercent: Int = 0,
     val sourceBreakdown: List<SourceBreakdownItem> = emptyList(),
@@ -45,6 +47,9 @@ object InsightsCalculator {
         val total = applications.size
         if (total == 0) return ApplicationInsights()
 
+        val viewed = applications.count {
+            it.viewedAt != null || it.receivedCallback || it.interviewMode != InterviewMode.NONE
+        }
         val callbacks = applications.count {
             it.receivedCallback || it.stage == ApplicationStage.CALLBACK
         }
@@ -87,11 +92,13 @@ object InsightsCalculator {
 
         return ApplicationInsights(
             totalCount = total,
+            viewedCount = viewed,
             callbackCount = callbacks,
             interviewCount = interviews,
             onlineInterviewCount = onlineInterviews,
             inPersonInterviewCount = inPersonInterviews,
             closedCount = closed,
+            viewRatePercent = ((viewed * 100.0) / total).toInt(),
             callbackRatePercent = ((callbacks * 100.0) / total).toInt(),
             interviewRatePercent = ((interviews * 100.0) / total).toInt(),
             sourceBreakdown = breakdown,

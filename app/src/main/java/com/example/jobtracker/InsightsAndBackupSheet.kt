@@ -92,18 +92,24 @@ fun InsightsAndBackupSheet(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 InsightKpiCard(
-                    title = "CALLBACK RATE",
+                    title = "VIEW RATE",
+                    value = "${insights.viewRatePercent}%",
+                    subtitle = "${insights.viewedCount}/${insights.totalCount} opened",
+                    modifier = Modifier.weight(1f)
+                )
+                InsightKpiCard(
+                    title = "CALLBACKS",
                     value = "${insights.callbackRatePercent}%",
                     subtitle = "${insights.callbackCount} of ${insights.totalCount}",
                     modifier = Modifier.weight(1f)
                 )
                 InsightKpiCard(
-                    title = "INTERVIEW RATE",
+                    title = "INTERVIEWS",
                     value = "${insights.interviewRatePercent}%",
-                    subtitle = "${insights.onlineInterviewCount} online · ${insights.inPersonInterviewCount} in-person",
+                    subtitle = "${insights.interviewCount} scheduled",
                     modifier = Modifier.weight(1f)
                 )
             }

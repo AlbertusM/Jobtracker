@@ -161,6 +161,7 @@ class DashboardViewModel(
     fun updateApplicationDetails(
         application: JobApplicationEntity,
         stage: ApplicationStage,
+        viewedAt: Long?,
         receivedCallback: Boolean,
         interviewMode: InterviewMode,
         interviewAt: Long?,
@@ -172,6 +173,7 @@ class DashboardViewModel(
             repository.updateApplication(
                 existing = application,
                 stage = stage,
+                viewedAt = viewedAt,
                 receivedCallback = receivedCallback,
                 interviewMode = interviewMode,
                 interviewAt = interviewAt,

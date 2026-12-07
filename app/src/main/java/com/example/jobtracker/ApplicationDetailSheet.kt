@@ -60,6 +60,7 @@ fun ApplicationDetailSheet(
     onDismiss: () -> Unit,
     onSaveChanges: (
         stage: ApplicationStage,
+        viewedAt: Long?,
         receivedCallback: Boolean,
         interviewMode: InterviewMode,
         interviewAt: Long?,
@@ -74,6 +75,7 @@ fun ApplicationDetailSheet(
     val zoneId = remember { ZoneId.systemDefault() }
 
     var stage by remember(application.id) { mutableStateOf(application.stage) }
+    var viewedAt by remember(application.id) { mutableStateOf(application.viewedAt) }
     var receivedCallback by remember(application.id) { mutableStateOf(application.receivedCallback) }
     var interviewMode by remember(application.id) { mutableStateOf(application.interviewMode) }
     var interviewAt by remember(application.id) { mutableStateOf(application.interviewAt) }
@@ -81,6 +83,7 @@ fun ApplicationDetailSheet(
     var followUpDueAt by remember(application.id) { mutableStateOf(application.followUpDueAt) }
     var notes by remember(application.id) { mutableStateOf(application.notes.orEmpty()) }
 
+    var showViewedDatePicker by remember { mutableStateOf(false) }
     var showInterviewDatePicker by remember { mutableStateOf(false) }
     var showInterviewTimePicker by remember { mutableStateOf(false) }
 
@@ -112,6 +115,56 @@ fun ApplicationDetailSheet(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+
+            // Viewed / Email Read toggle + date picker
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Application Viewed / Email Read",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = viewedAt?.let { millis ->
+                                val d = Instant.ofEpochMilli(millis).atZone(zoneId).toLocalDate().format(dateFormatter)
+                                "Opened on $d (schedules 3d follow-up)"
+                            } ?: "Toggle on when LinkedIn or email shows viewed",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = viewedAt != null,
+                        onCheckedChange = { checked ->
+                            viewedAt = if (checked) System.currentTimeMillis() else null
+                        }
+                    )
+                }
+
+                if (viewedAt != null) {
+                    val viewedDateText = Instant.ofEpochMilli(viewedAt!!)
+                        .atZone(zoneId)
+                        .toLocalDate()
+                        .format(dateFormatter)
+                    OutlinedButton(
+                        onClick = { showViewedDatePicker = true },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CalendarToday,
+                            contentDescription = null,
+                            modifier = Modifier.padding(end = 6.dp)
+                        )
+                        Text("Viewed Date: $viewedDateText", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
             }
 
             Row(
@@ -312,6 +365,7 @@ fun ApplicationDetailSheet(
                 onClick = {
                     onSaveChanges(
                         stage,
+                        viewedAt,
                         receivedCallback,
                         interviewMode,
                         interviewAt,
@@ -347,6 +401,36 @@ fun ApplicationDetailSheet(
             }
 
             Spacer(modifier = Modifier.height(12.dp))
+        }
+    }
+
+    if (showViewedDatePicker) {
+        val currentMillis = viewedAt ?: System.currentTimeMillis()
+        val pickerState = rememberDatePickerState(initialSelectedDateMillis = currentMillis)
+        DatePickerDialog(
+            onDismissRequest = { showViewedDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pickerState.selectedDateMillis?.let { pickedUtcMillis ->
+                            val pickedDate = Instant.ofEpochMilli(pickedUtcMillis)
+                                .atZone(ZoneId.of("UTC"))
+                                .toLocalDate()
+                            viewedAt = pickedDate.atStartOfDay(zoneId).toInstant().toEpochMilli()
+                        }
+                        showViewedDatePicker = false
+                    }
+                ) {
+                    Text("Confirm")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showViewedDatePicker = false }) {
+                    Text("Cancel")
+                }
+            }
+        ) {
+            DatePicker(state = pickerState)
         }
     }
 

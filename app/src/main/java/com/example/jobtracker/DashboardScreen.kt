@@ -332,10 +332,11 @@ fun DashboardScreen(
         ApplicationDetailSheet(
             application = activeApp,
             onDismiss = viewModel::closeApplicationDetail,
-            onSaveChanges = { stage, callback, mode, interviewAt, interviewLocation, followUpDueAt, notes ->
+            onSaveChanges = { stage, viewedAt, callback, mode, interviewAt, interviewLocation, followUpDueAt, notes ->
                 viewModel.updateApplicationDetails(
                     application = activeApp,
                     stage = stage,
+                    viewedAt = viewedAt,
                     receivedCallback = callback,
                     interviewMode = mode,
                     interviewAt = interviewAt,
