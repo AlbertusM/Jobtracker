@@ -147,6 +147,20 @@ fun ApplicationCard(
                     fg = MaterialTheme.colorScheme.primary
                 )
 
+                PillTag(
+                    text = application.workModel.displayName,
+                    bg = MaterialTheme.colorScheme.surfaceVariant,
+                    fg = MaterialTheme.colorScheme.onSurface
+                )
+
+                application.compensation?.takeIf { it.isNotBlank() }?.let { comp ->
+                    PillTag(
+                        text = comp,
+                        bg = Color(0xFFF0FDF4),
+                        fg = MintTextLight
+                    )
+                }
+
                 val stageLabel = if (
                     application.stage == ApplicationStage.APPLIED &&
                     !application.receivedCallback &&

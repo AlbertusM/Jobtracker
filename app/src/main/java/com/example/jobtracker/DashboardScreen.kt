@@ -32,6 +32,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -39,6 +41,8 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,6 +62,7 @@ import com.jobtracker.ui.components.NeedsAttentionSection
 import com.jobtracker.ui.components.QuickFilter
 import com.jobtracker.ui.components.ResponseSummaryRow
 import com.jobtracker.ui.components.VelocityHeroRow
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,11 +72,22 @@ fun DashboardScreen(
     onToggleTheme: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val dailyGoal by viewModel.dailyGoal.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+
+    val showToastBanner: (String) -> Unit = { message ->
+        coroutineScope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(message)
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -216,7 +232,11 @@ fun DashboardScreen(
                 }
 
                 item {
-                    VelocityHeroRow(stats = state.stats)
+                    VelocityHeroRow(
+                        stats = state.stats,
+                        dailyGoal = dailyGoal,
+                        onCycleDailyGoal = viewModel::cycleDailyGoal
+                    )
                 }
 
                 item {
@@ -241,7 +261,8 @@ fun DashboardScreen(
                             onMarkFollowUpSent = viewModel::markFollowUpSent,
                             onSnooze = viewModel::snoozeFollowUp,
                             onCloseApplication = viewModel::closeApplication,
-                            onCardClick = viewModel::openApplicationDetail
+                            onCardClick = viewModel::openApplicationDetail,
+                            onMessageCopied = showToastBanner
                         )
                     }
                 } else {
@@ -279,7 +300,9 @@ fun DashboardScreen(
                         selectedQuickFilter = state.selectedQuickFilter,
                         onQuickFilterSelect = viewModel::onQuickFilterSelect,
                         selectedSource = state.selectedSource,
-                        onSourceSelect = viewModel::onSourceSelect
+                        onSourceSelect = viewModel::onSourceSelect,
+                        selectedWorkModel = state.selectedWorkModel,
+                        onWorkModelSelect = viewModel::onWorkModelSelect
                     )
                 }
 
@@ -322,8 +345,17 @@ fun DashboardScreen(
     if (state.isLogSheetOpen) {
         LogApplicationSheet(
             onDismiss = { viewModel.setLogSheetOpen(false) },
-            onSave = { role, company, source, appliedAt, url, notes ->
-                viewModel.logApplication(role, company, source, appliedAt, url, notes)
+            onSave = { role, company, source, workModel, compensation, appliedAt, url, notes ->
+                viewModel.logApplication(
+                    roleTitle = role,
+                    companyName = company,
+                    source = source,
+                    workModel = workModel,
+                    compensation = compensation,
+                    appliedAt = appliedAt,
+                    jobUrl = url,
+                    notes = notes
+                )
             }
         )
     }
@@ -332,10 +364,12 @@ fun DashboardScreen(
         ApplicationDetailSheet(
             application = activeApp,
             onDismiss = viewModel::closeApplicationDetail,
-            onSaveChanges = { stage, viewedAt, callback, mode, interviewAt, interviewLocation, followUpDueAt, notes ->
+            onSaveChanges = { stage, workModel, compensation, viewedAt, callback, mode, interviewAt, interviewLocation, followUpDueAt, notes ->
                 viewModel.updateApplicationDetails(
                     application = activeApp,
                     stage = stage,
+                    workModel = workModel,
+                    compensation = compensation,
                     viewedAt = viewedAt,
                     receivedCallback = callback,
                     interviewMode = mode,
@@ -346,7 +380,8 @@ fun DashboardScreen(
                 )
             },
             onMarkFollowUpSent = viewModel::markFollowUpSent,
-            onDelete = viewModel::deleteApplication
+            onDelete = viewModel::deleteApplication,
+            onMessageCopied = showToastBanner
         )
     }
 

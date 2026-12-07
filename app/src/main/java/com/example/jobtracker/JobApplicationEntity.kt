@@ -5,6 +5,12 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
+enum class WorkModel(val displayName: String) {
+    REMOTE("Remote"),
+    HYBRID("Hybrid"),
+    ON_SITE("On-Site")
+}
+
 @Entity(
     tableName = "job_applications",
     indices = [
@@ -24,6 +30,12 @@ data class JobApplicationEntity(
 
     @ColumnInfo(name = "source")
     val source: ApplicationSource = ApplicationSource.LINKEDIN,
+
+    @ColumnInfo(name = "work_model")
+    val workModel: WorkModel = WorkModel.REMOTE,
+
+    @ColumnInfo(name = "compensation")
+    val compensation: String? = null,
 
     @ColumnInfo(name = "job_url")
     val jobUrl: String? = null,

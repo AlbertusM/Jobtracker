@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.jobtracker.data.local.entity.ApplicationSource
+import com.jobtracker.data.local.entity.WorkModel
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -51,6 +52,8 @@ fun LogApplicationSheet(
         roleTitle: String,
         companyName: String,
         source: ApplicationSource,
+        workModel: WorkModel,
+        compensation: String?,
         appliedAt: Long,
         jobUrl: String?,
         notes: String?
@@ -65,6 +68,8 @@ fun LogApplicationSheet(
     var roleTitle by remember { mutableStateOf("") }
     var companyName by remember { mutableStateOf("") }
     var selectedSource by remember { mutableStateOf(ApplicationSource.LINKEDIN) }
+    var selectedWorkModel by remember { mutableStateOf(WorkModel.REMOTE) }
+    var compensation by remember { mutableStateOf("") }
     var appliedAtMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var showDatePicker by remember { mutableStateOf(false) }
     var jobUrl by remember { mutableStateOf("") }
@@ -129,6 +134,26 @@ fun LogApplicationSheet(
             }
 
             Text(
+                text = "Work Model",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                WorkModel.entries.forEach { model ->
+                    FilterChip(
+                        selected = selectedWorkModel == model,
+                        onClick = { selectedWorkModel = model },
+                        label = { Text(model.displayName) }
+                    )
+                }
+            }
+
+            Text(
                 text = "Applied Via",
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
@@ -147,6 +172,15 @@ fun LogApplicationSheet(
                     )
                 }
             }
+
+            OutlinedTextField(
+                value = compensation,
+                onValueChange = { compensation = it },
+                label = { Text("Salary / Rate (Optional, e.g. R65k pm, $120k)") },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
 
             OutlinedTextField(
                 value = jobUrl,
@@ -175,6 +209,8 @@ fun LogApplicationSheet(
                         roleTitle,
                         companyName,
                         selectedSource,
+                        selectedWorkModel,
+                        compensation,
                         appliedAtMillis,
                         jobUrl,
                         notes

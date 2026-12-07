@@ -4,13 +4,14 @@ import com.jobtracker.data.local.entity.ApplicationSource
 import com.jobtracker.data.local.entity.ApplicationStage
 import com.jobtracker.data.local.entity.InterviewMode
 import com.jobtracker.data.local.entity.JobApplicationEntity
+import com.jobtracker.data.local.entity.WorkModel
 import org.json.JSONArray
 import org.json.JSONObject
 
 object ApplicationBackupManager {
 
     private const val CSV_HEADER =
-        "role_title,company_name,source,stage,viewed_at,received_callback,interview_mode,interview_at,interview_location,applied_at,last_updated_at,job_url,notes"
+        "role_title,company_name,source,work_model,compensation,stage,viewed_at,received_callback,interview_mode,interview_at,interview_location,applied_at,last_updated_at,job_url,notes"
 
     fun toJson(applications: List<JobApplicationEntity>): String {
         val array = JSONArray()
@@ -19,6 +20,8 @@ object ApplicationBackupManager {
                 put("roleTitle", app.roleTitle)
                 put("companyName", app.companyName)
                 put("source", app.source.name)
+                put("workModel", app.workModel.name)
+                put("compensation", app.compensation ?: JSONObject.NULL)
                 put("jobUrl", app.jobUrl ?: JSONObject.NULL)
                 put("notes", app.notes ?: JSONObject.NULL)
                 put("appliedAt", app.appliedAt)
@@ -36,7 +39,7 @@ object ApplicationBackupManager {
         }
         val root = JSONObject().apply {
             put("app", "JobTracker")
-            put("version", 3)
+            put("version", 4)
             put("exportedAt", System.currentTimeMillis())
             put("applications", array)
         }
@@ -66,6 +69,8 @@ object ApplicationBackupManager {
                     roleTitle = role,
                     companyName = company,
                     source = parseEnum(obj.optString("source"), ApplicationSource.OTHER),
+                    workModel = parseEnum(obj.optString("workModel"), WorkModel.REMOTE),
+                    compensation = obj.optString("compensation").takeIf { it.isNotBlank() && it != "null" },
                     jobUrl = obj.optString("jobUrl").takeIf { it.isNotBlank() && it != "null" },
                     notes = obj.optString("notes").takeIf { it.isNotBlank() && it != "null" },
                     appliedAt = appliedAt,
@@ -92,6 +97,8 @@ object ApplicationBackupManager {
                 escapeCsv(app.roleTitle),
                 escapeCsv(app.companyName),
                 escapeCsv(app.source.name),
+                escapeCsv(app.workModel.name),
+                escapeCsv(app.compensation.orEmpty()),
                 escapeCsv(app.stage.name),
                 app.viewedAt?.toString().orEmpty(),
                 app.receivedCallback.toString(),
@@ -124,7 +131,30 @@ object ApplicationBackupManager {
             if (role.isEmpty() || company.isEmpty()) continue
 
             val now = System.currentTimeMillis()
-            if (headerCols >= 13) {
+            if (headerCols >= 15) {
+                val appliedAt = cols.getOrNull(11)?.toLongOrNull() ?: now
+                val updatedAt = cols.getOrNull(12)?.toLongOrNull() ?: appliedAt
+                result.add(
+                    JobApplicationEntity(
+                        id = 0L,
+                        roleTitle = role,
+                        companyName = company,
+                        source = parseEnum(cols.getOrNull(2).orEmpty(), ApplicationSource.OTHER),
+                        workModel = parseEnum(cols.getOrNull(3).orEmpty(), WorkModel.REMOTE),
+                        compensation = cols.getOrNull(4)?.trim()?.takeIf { it.isNotEmpty() },
+                        stage = parseEnum(cols.getOrNull(5).orEmpty(), ApplicationStage.APPLIED),
+                        viewedAt = cols.getOrNull(6)?.toLongOrNull(),
+                        receivedCallback = cols.getOrNull(7)?.equals("true", ignoreCase = true) == true,
+                        interviewMode = parseEnum(cols.getOrNull(8).orEmpty(), InterviewMode.NONE),
+                        interviewAt = cols.getOrNull(9)?.toLongOrNull(),
+                        interviewLocation = cols.getOrNull(10)?.trim()?.takeIf { it.isNotEmpty() },
+                        appliedAt = appliedAt,
+                        lastUpdatedAt = updatedAt,
+                        jobUrl = cols.getOrNull(13)?.trim()?.takeIf { it.isNotEmpty() },
+                        notes = cols.getOrNull(14)?.trim()?.takeIf { it.isNotEmpty() }
+                    )
+                )
+            } else if (headerCols >= 13) {
                 val appliedAt = cols.getOrNull(9)?.toLongOrNull() ?: now
                 val updatedAt = cols.getOrNull(10)?.toLongOrNull() ?: appliedAt
                 result.add(
@@ -143,26 +173,6 @@ object ApplicationBackupManager {
                         lastUpdatedAt = updatedAt,
                         jobUrl = cols.getOrNull(11)?.trim()?.takeIf { it.isNotEmpty() },
                         notes = cols.getOrNull(12)?.trim()?.takeIf { it.isNotEmpty() }
-                    )
-                )
-            } else if (headerCols >= 12) {
-                val appliedAt = cols.getOrNull(8)?.toLongOrNull() ?: now
-                val updatedAt = cols.getOrNull(9)?.toLongOrNull() ?: appliedAt
-                result.add(
-                    JobApplicationEntity(
-                        id = 0L,
-                        roleTitle = role,
-                        companyName = company,
-                        source = parseEnum(cols.getOrNull(2).orEmpty(), ApplicationSource.OTHER),
-                        stage = parseEnum(cols.getOrNull(3).orEmpty(), ApplicationStage.APPLIED),
-                        receivedCallback = cols.getOrNull(4)?.equals("true", ignoreCase = true) == true,
-                        interviewMode = parseEnum(cols.getOrNull(5).orEmpty(), InterviewMode.NONE),
-                        interviewAt = cols.getOrNull(6)?.toLongOrNull(),
-                        interviewLocation = cols.getOrNull(7)?.trim()?.takeIf { it.isNotEmpty() },
-                        appliedAt = appliedAt,
-                        lastUpdatedAt = updatedAt,
-                        jobUrl = cols.getOrNull(10)?.trim()?.takeIf { it.isNotEmpty() },
-                        notes = cols.getOrNull(11)?.trim()?.takeIf { it.isNotEmpty() }
                     )
                 )
             } else {

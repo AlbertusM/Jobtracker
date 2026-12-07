@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.MailOutline
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Button
@@ -28,12 +31,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jobtracker.data.local.entity.JobApplicationEntity
 import com.jobtracker.domain.AttentionItem
 import com.jobtracker.domain.AttentionReason
+import com.jobtracker.domain.FollowUpTemplateBuilder
 import com.jobtracker.ui.theme.FollowUpAccentLight
 import com.jobtracker.ui.theme.FollowUpBorderLight
 import com.jobtracker.ui.theme.FollowUpSurfaceLight
@@ -41,6 +47,7 @@ import com.jobtracker.ui.theme.StaleAccentLight
 import com.jobtracker.ui.theme.StaleBorderLight
 import com.jobtracker.ui.theme.StaleSurfaceLight
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NeedsAttentionSection(
     items: List<AttentionItem>,
@@ -48,9 +55,11 @@ fun NeedsAttentionSection(
     onSnooze: (JobApplicationEntity, Long) -> Unit,
     onCloseApplication: (JobApplicationEntity) -> Unit,
     onCardClick: (Long) -> Unit,
+    onMessageCopied: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     if (items.isEmpty()) return
+    val clipboard = LocalClipboardManager.current
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -171,7 +180,10 @@ fun NeedsAttentionSection(
                         )
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         if (isStale) {
                             Button(
                                 onClick = { onCloseApplication(item.application) },
@@ -199,6 +211,23 @@ fun NeedsAttentionSection(
                                 )
                             ) {
                                 Text("Mark Sent", style = MaterialTheme.typography.labelLarge)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    val msg = FollowUpTemplateBuilder.buildMessage(item.application)
+                                    clipboard.setText(AnnotatedString(msg))
+                                    onMessageCopied("Copied follow-up for ${item.application.companyName}")
+                                },
+                                shape = RoundedCornerShape(999.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .padding(end = 4.dp)
+                                        .size(15.dp)
+                                )
+                                Text("Copy Msg", style = MaterialTheme.typography.labelLarge)
                             }
                             OutlinedButton(
                                 onClick = { onSnooze(item.application, 3L) },

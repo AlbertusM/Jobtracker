@@ -1,6 +1,7 @@
 package com.jobtracker.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -31,8 +33,11 @@ import com.jobtracker.ui.theme.MintTextLight
 @Composable
 fun VelocityHeroRow(
     stats: ApplicationStats,
+    dailyGoal: Int,
+    onCycleDailyGoal: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val goalReached = stats.todayCount >= dailyGoal
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -40,9 +45,10 @@ fun VelocityHeroRow(
         VelocityCard(
             title = "Today",
             count = stats.todayCount,
-            badgeText = "Goal 3",
-            badgeBg = Color(0xFFEFF6FF),
-            badgeFg = MaterialTheme.colorScheme.primary,
+            badgeText = if (goalReached) "Goal $dailyGoal ✓" else "Goal $dailyGoal",
+            badgeBg = if (goalReached) MintSurfaceLight else Color(0xFFEFF6FF),
+            badgeFg = if (goalReached) MintTextLight else MaterialTheme.colorScheme.primary,
+            onBadgeClick = onCycleDailyGoal,
             modifier = Modifier.weight(1f)
         )
         VelocityCard(
@@ -51,6 +57,7 @@ fun VelocityHeroRow(
             badgeText = "Mon–Sun",
             badgeBg = Color(0xFFECFDF5),
             badgeFg = MintTextLight,
+            onBadgeClick = null,
             modifier = Modifier.weight(1f)
         )
         VelocityCard(
@@ -59,6 +66,7 @@ fun VelocityHeroRow(
             badgeText = "30d",
             badgeBg = MaterialTheme.colorScheme.surfaceVariant,
             badgeFg = MaterialTheme.colorScheme.onSurfaceVariant,
+            onBadgeClick = null,
             modifier = Modifier.weight(1f)
         )
     }
@@ -71,6 +79,7 @@ private fun VelocityCard(
     badgeText: String,
     badgeBg: Color,
     badgeFg: Color,
+    onBadgeClick: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -100,7 +109,13 @@ private fun VelocityCard(
                 )
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = badgeBg
+                    color = badgeBg,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .then(
+                            if (onBadgeClick != null) Modifier.clickable(onClick = onBadgeClick)
+                            else Modifier
+                        )
                 ) {
                     Text(
                         text = badgeText,

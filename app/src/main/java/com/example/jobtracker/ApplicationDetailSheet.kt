@@ -1,5 +1,7 @@
 package com.jobtracker.ui.components
 
+import android.content.Intent
+import android.provider.CalendarContract
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -16,6 +18,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
@@ -41,11 +45,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.jobtracker.data.local.entity.ApplicationStage
 import com.jobtracker.data.local.entity.InterviewMode
 import com.jobtracker.data.local.entity.JobApplicationEntity
+import com.jobtracker.data.local.entity.WorkModel
+import com.jobtracker.domain.FollowUpTemplateBuilder
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -60,6 +69,8 @@ fun ApplicationDetailSheet(
     onDismiss: () -> Unit,
     onSaveChanges: (
         stage: ApplicationStage,
+        workModel: WorkModel,
+        compensation: String?,
         viewedAt: Long?,
         receivedCallback: Boolean,
         interviewMode: InterviewMode,
@@ -69,12 +80,17 @@ fun ApplicationDetailSheet(
         notes: String?
     ) -> Unit,
     onMarkFollowUpSent: (JobApplicationEntity) -> Unit,
-    onDelete: (JobApplicationEntity) -> Unit
+    onDelete: (JobApplicationEntity) -> Unit,
+    onMessageCopied: (String) -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val zoneId = remember { ZoneId.systemDefault() }
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
 
     var stage by remember(application.id) { mutableStateOf(application.stage) }
+    var workModel by remember(application.id) { mutableStateOf(application.workModel) }
+    var compensation by remember(application.id) { mutableStateOf(application.compensation.orEmpty()) }
     var viewedAt by remember(application.id) { mutableStateOf(application.viewedAt) }
     var receivedCallback by remember(application.id) { mutableStateOf(application.receivedCallback) }
     var interviewMode by remember(application.id) { mutableStateOf(application.interviewMode) }
@@ -116,6 +132,33 @@ fun ApplicationDetailSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Work Model",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    WorkModel.entries.forEach { model ->
+                        FilterChip(
+                            selected = workModel == model,
+                            onClick = { workModel = model },
+                            label = { Text(model.displayName) }
+                        )
+                    }
+                }
+            }
+
+            OutlinedTextField(
+                value = compensation,
+                onValueChange = { compensation = it },
+                label = { Text("Salary / Rate (Optional)") },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
 
             // Viewed / Email Read toggle + date picker
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -229,8 +272,8 @@ fun ApplicationDetailSheet(
                 }
 
                 if (interviewMode != InterviewMode.NONE) {
-                    val zoned = Instant.ofEpochMilli(interviewAt ?: System.currentTimeMillis())
-                        .atZone(zoneId)
+                    val startMillis = interviewAt ?: System.currentTimeMillis()
+                    val zoned = Instant.ofEpochMilli(startMillis).atZone(zoneId)
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -278,12 +321,34 @@ fun ApplicationDetailSheet(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    OutlinedButton(
+                        onClick = {
+                            val intent = Intent(Intent.ACTION_INSERT).apply {
+                                data = CalendarContract.Events.CONTENT_URI
+                                putExtra(CalendarContract.Events.TITLE, "Interview: ${application.roleTitle} @ ${application.companyName}")
+                                putExtra(CalendarContract.Events.EVENT_LOCATION, interviewLocation.ifBlank { interviewMode.displayName })
+                                putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, startMillis)
+                                putExtra(CalendarContract.EXTRA_EVENT_END_TIME, startMillis + TimeUnit.HOURS.toMillis(1))
+                            }
+                            runCatching { context.startActivity(intent) }
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.EventAvailable,
+                            contentDescription = null,
+                            modifier = Modifier.padding(end = 6.dp)
+                        )
+                        Text("Add to Calendar", style = MaterialTheme.typography.labelLarge)
+                    }
                 }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "Follow-Up Reminder",
+                    text = "Follow-Up Reminder & Message",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -304,7 +369,10 @@ fun ApplicationDetailSheet(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     OutlinedButton(
                         onClick = {
                             followUpDueAt = System.currentTimeMillis() + TimeUnit.DAYS.toMillis(3)
@@ -318,6 +386,21 @@ fun ApplicationDetailSheet(
                         shape = RoundedCornerShape(10.dp)
                     ) {
                         Text("Mark Sent")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val msg = FollowUpTemplateBuilder.buildMessage(application)
+                            clipboard.setText(AnnotatedString(msg))
+                            onMessageCopied("Copied follow-up for ${application.companyName}")
+                        },
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ContentCopy,
+                            contentDescription = null,
+                            modifier = Modifier.padding(end = 6.dp)
+                        )
+                        Text("Copy Follow-Up")
                     }
                     if (followUpDueAt != null) {
                         OutlinedButton(
@@ -365,6 +448,8 @@ fun ApplicationDetailSheet(
                 onClick = {
                     onSaveChanges(
                         stage,
+                        workModel,
+                        compensation,
                         viewedAt,
                         receivedCallback,
                         interviewMode,

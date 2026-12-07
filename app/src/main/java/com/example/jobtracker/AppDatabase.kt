@@ -11,7 +11,7 @@ import com.jobtracker.data.local.entity.JobApplicationEntity
 
 @Database(
     entities = [JobApplicationEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 @TypeConverters(AppTypeConverters::class)
@@ -33,6 +33,17 @@ abstract class AppDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     "ALTER TABLE job_applications ADD COLUMN viewed_at INTEGER DEFAULT NULL"
+                )
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE job_applications ADD COLUMN work_model TEXT NOT NULL DEFAULT 'REMOTE'"
+                )
+                db.execSQL(
+                    "ALTER TABLE job_applications ADD COLUMN compensation TEXT DEFAULT NULL"
                 )
             }
         }

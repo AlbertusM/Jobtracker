@@ -5,6 +5,7 @@ import com.jobtracker.data.local.entity.ApplicationSource
 import com.jobtracker.data.local.entity.ApplicationStage
 import com.jobtracker.data.local.entity.InterviewMode
 import com.jobtracker.data.local.entity.JobApplicationEntity
+import com.jobtracker.data.local.entity.WorkModel
 import com.jobtracker.domain.ReminderEvaluator
 import com.jobtracker.domain.model.ApplicationStats
 import kotlinx.coroutines.flow.Flow
@@ -75,6 +76,8 @@ class JobApplicationRepository(
         roleTitle: String,
         companyName: String,
         source: ApplicationSource,
+        workModel: WorkModel = WorkModel.REMOTE,
+        compensation: String? = null,
         appliedAt: Long = System.currentTimeMillis(),
         jobUrl: String? = null,
         notes: String? = null
@@ -83,6 +86,8 @@ class JobApplicationRepository(
             roleTitle = roleTitle.trim(),
             companyName = companyName.trim(),
             source = source,
+            workModel = workModel,
+            compensation = compensation?.trim()?.takeIf { it.isNotEmpty() },
             appliedAt = appliedAt,
             lastUpdatedAt = appliedAt,
             followUpDueAt = appliedAt + ReminderEvaluator.DEFAULT_FOLLOW_UP_DELAY_MS,
@@ -95,6 +100,8 @@ class JobApplicationRepository(
     suspend fun updateApplication(
         existing: JobApplicationEntity,
         stage: ApplicationStage = existing.stage,
+        workModel: WorkModel = existing.workModel,
+        compensation: String? = existing.compensation,
         viewedAt: Long? = existing.viewedAt,
         receivedCallback: Boolean = existing.receivedCallback,
         interviewMode: InterviewMode = existing.interviewMode,
@@ -114,7 +121,6 @@ class JobApplicationRepository(
                 resolvedStage == ApplicationStage.OFFER ||
                 interviewMode != InterviewMode.NONE
 
-        // If newly marked viewed and no callback/interview/follow-up sent yet, schedule a 3-day post-view follow-up
         val computedFollowUpDue = when {
             clearFollowUp -> null
             existing.viewedAt == null && viewedAt != null && existing.followUpSentAt == null -> {
@@ -127,6 +133,8 @@ class JobApplicationRepository(
         dao.update(
             existing.copy(
                 stage = resolvedStage,
+                workModel = workModel,
+                compensation = compensation?.trim()?.takeIf { it.isNotEmpty() },
                 viewedAt = viewedAt,
                 receivedCallback = receivedCallback,
                 interviewMode = interviewMode,

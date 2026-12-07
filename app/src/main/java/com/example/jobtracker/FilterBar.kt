@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.jobtracker.data.local.entity.ApplicationSource
+import com.jobtracker.data.local.entity.WorkModel
 
 enum class QuickFilter(val label: String) {
     ALL("All"),
@@ -39,6 +40,8 @@ fun FilterBar(
     onQuickFilterSelect: (QuickFilter) -> Unit,
     selectedSource: ApplicationSource?,
     onSourceSelect: (ApplicationSource?) -> Unit,
+    selectedWorkModel: WorkModel?,
+    onWorkModelSelect: (WorkModel?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -119,6 +122,29 @@ fun FilterBar(
                         selectedContainerColor = MaterialTheme.colorScheme.onSurface,
                         selectedLabelColor = MaterialTheme.colorScheme.surface
                     )
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = selectedWorkModel == null,
+                onClick = { onWorkModelSelect(null) },
+                label = { Text("Any Setup") },
+                shape = RoundedCornerShape(999.dp)
+            )
+            WorkModel.entries.forEach { model ->
+                val selected = selectedWorkModel == model
+                FilterChip(
+                    selected = selected,
+                    onClick = { onWorkModelSelect(if (selected) null else model) },
+                    label = { Text(model.displayName) },
+                    shape = RoundedCornerShape(999.dp)
                 )
             }
         }
