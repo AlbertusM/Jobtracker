@@ -10,7 +10,7 @@ import org.json.JSONObject
 object ApplicationBackupManager {
 
     private const val CSV_HEADER =
-        "role_title,company_name,source,stage,received_callback,interview_mode,applied_at,last_updated_at,job_url,notes"
+        "role_title,company_name,source,stage,received_callback,interview_mode,interview_at,interview_location,applied_at,last_updated_at,job_url,notes"
 
     fun toJson(applications: List<JobApplicationEntity>): String {
         val array = JSONArray()
@@ -27,6 +27,7 @@ object ApplicationBackupManager {
                 put("receivedCallback", app.receivedCallback)
                 put("interviewMode", app.interviewMode.name)
                 put("interviewAt", app.interviewAt ?: JSONObject.NULL)
+                put("interviewLocation", app.interviewLocation ?: JSONObject.NULL)
                 put("followUpDueAt", app.followUpDueAt ?: JSONObject.NULL)
                 put("followUpSentAt", app.followUpSentAt ?: JSONObject.NULL)
             }
@@ -34,7 +35,7 @@ object ApplicationBackupManager {
         }
         val root = JSONObject().apply {
             put("app", "JobTracker")
-            put("version", 1)
+            put("version", 2)
             put("exportedAt", System.currentTimeMillis())
             put("applications", array)
         }
@@ -72,6 +73,7 @@ object ApplicationBackupManager {
                     receivedCallback = obj.optBoolean("receivedCallback", false),
                     interviewMode = parseEnum(obj.optString("interviewMode"), InterviewMode.NONE),
                     interviewAt = if (obj.isNull("interviewAt")) null else obj.optLong("interviewAt"),
+                    interviewLocation = obj.optString("interviewLocation").takeIf { it.isNotBlank() && it != "null" },
                     followUpDueAt = if (obj.isNull("followUpDueAt")) null else obj.optLong("followUpDueAt"),
                     followUpSentAt = if (obj.isNull("followUpSentAt")) null else obj.optLong("followUpSentAt")
                 )
@@ -91,6 +93,8 @@ object ApplicationBackupManager {
                 escapeCsv(app.stage.name),
                 app.receivedCallback.toString(),
                 escapeCsv(app.interviewMode.name),
+                app.interviewAt?.toString().orEmpty(),
+                escapeCsv(app.interviewLocation.orEmpty()),
                 app.appliedAt.toString(),
                 app.lastUpdatedAt.toString(),
                 escapeCsv(app.jobUrl.orEmpty()),
@@ -105,7 +109,9 @@ object ApplicationBackupManager {
         val rows = parseCsvRows(rawCsv)
         if (rows.size <= 1) return emptyList()
 
+        val isV2Header = rows[0].size >= 12
         val result = mutableListOf<JobApplicationEntity>()
+
         for (index in 1 until rows.size) {
             val cols = rows[index]
             if (cols.size < 2) continue
@@ -115,24 +121,45 @@ object ApplicationBackupManager {
             if (role.isEmpty() || company.isEmpty()) continue
 
             val now = System.currentTimeMillis()
-            val appliedAt = cols.getOrNull(6)?.toLongOrNull() ?: now
-            val updatedAt = cols.getOrNull(7)?.toLongOrNull() ?: appliedAt
-
-            result.add(
-                JobApplicationEntity(
-                    id = 0L,
-                    roleTitle = role,
-                    companyName = company,
-                    source = parseEnum(cols.getOrNull(2).orEmpty(), ApplicationSource.OTHER),
-                    stage = parseEnum(cols.getOrNull(3).orEmpty(), ApplicationStage.APPLIED),
-                    receivedCallback = cols.getOrNull(4)?.equals("true", ignoreCase = true) == true,
-                    interviewMode = parseEnum(cols.getOrNull(5).orEmpty(), InterviewMode.NONE),
-                    appliedAt = appliedAt,
-                    lastUpdatedAt = updatedAt,
-                    jobUrl = cols.getOrNull(8)?.trim()?.takeIf { it.isNotEmpty() },
-                    notes = cols.getOrNull(9)?.trim()?.takeIf { it.isNotEmpty() }
+            if (isV2Header) {
+                val appliedAt = cols.getOrNull(8)?.toLongOrNull() ?: now
+                val updatedAt = cols.getOrNull(9)?.toLongOrNull() ?: appliedAt
+                result.add(
+                    JobApplicationEntity(
+                        id = 0L,
+                        roleTitle = role,
+                        companyName = company,
+                        source = parseEnum(cols.getOrNull(2).orEmpty(), ApplicationSource.OTHER),
+                        stage = parseEnum(cols.getOrNull(3).orEmpty(), ApplicationStage.APPLIED),
+                        receivedCallback = cols.getOrNull(4)?.equals("true", ignoreCase = true) == true,
+                        interviewMode = parseEnum(cols.getOrNull(5).orEmpty(), InterviewMode.NONE),
+                        interviewAt = cols.getOrNull(6)?.toLongOrNull(),
+                        interviewLocation = cols.getOrNull(7)?.trim()?.takeIf { it.isNotEmpty() },
+                        appliedAt = appliedAt,
+                        lastUpdatedAt = updatedAt,
+                        jobUrl = cols.getOrNull(10)?.trim()?.takeIf { it.isNotEmpty() },
+                        notes = cols.getOrNull(11)?.trim()?.takeIf { it.isNotEmpty() }
+                    )
                 )
-            )
+            } else {
+                val appliedAt = cols.getOrNull(6)?.toLongOrNull() ?: now
+                val updatedAt = cols.getOrNull(7)?.toLongOrNull() ?: appliedAt
+                result.add(
+                    JobApplicationEntity(
+                        id = 0L,
+                        roleTitle = role,
+                        companyName = company,
+                        source = parseEnum(cols.getOrNull(2).orEmpty(), ApplicationSource.OTHER),
+                        stage = parseEnum(cols.getOrNull(3).orEmpty(), ApplicationStage.APPLIED),
+                        receivedCallback = cols.getOrNull(4)?.equals("true", ignoreCase = true) == true,
+                        interviewMode = parseEnum(cols.getOrNull(5).orEmpty(), InterviewMode.NONE),
+                        appliedAt = appliedAt,
+                        lastUpdatedAt = updatedAt,
+                        jobUrl = cols.getOrNull(8)?.trim()?.takeIf { it.isNotEmpty() },
+                        notes = cols.getOrNull(9)?.trim()?.takeIf { it.isNotEmpty() }
+                    )
+                )
+            }
         }
         return result
     }

@@ -98,6 +98,7 @@ class JobApplicationRepository(
         receivedCallback: Boolean = existing.receivedCallback,
         interviewMode: InterviewMode = existing.interviewMode,
         interviewAt: Long? = existing.interviewAt,
+        interviewLocation: String? = existing.interviewLocation,
         followUpDueAt: Long? = existing.followUpDueAt,
         notes: String? = existing.notes
     ) {
@@ -118,6 +119,11 @@ class JobApplicationRepository(
                 receivedCallback = receivedCallback,
                 interviewMode = interviewMode,
                 interviewAt = if (interviewMode == InterviewMode.NONE) null else interviewAt,
+                interviewLocation = if (interviewMode == InterviewMode.NONE) {
+                    null
+                } else {
+                    interviewLocation?.trim()?.takeIf { it.isNotEmpty() }
+                },
                 followUpDueAt = if (clearFollowUp) null else followUpDueAt,
                 notes = notes?.trim()?.takeIf { it.isNotEmpty() },
                 lastUpdatedAt = System.currentTimeMillis()

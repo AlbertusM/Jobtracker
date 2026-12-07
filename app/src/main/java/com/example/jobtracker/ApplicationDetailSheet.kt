@@ -13,16 +13,27 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccessTime
+import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,7 +47,9 @@ import com.jobtracker.data.local.entity.ApplicationStage
 import com.jobtracker.data.local.entity.InterviewMode
 import com.jobtracker.data.local.entity.JobApplicationEntity
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
 
@@ -49,6 +62,8 @@ fun ApplicationDetailSheet(
         stage: ApplicationStage,
         receivedCallback: Boolean,
         interviewMode: InterviewMode,
+        interviewAt: Long?,
+        interviewLocation: String?,
         followUpDueAt: Long?,
         notes: String?
     ) -> Unit,
@@ -56,14 +71,21 @@ fun ApplicationDetailSheet(
     onDelete: (JobApplicationEntity) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val zoneId = remember { ZoneId.systemDefault() }
 
     var stage by remember(application.id) { mutableStateOf(application.stage) }
     var receivedCallback by remember(application.id) { mutableStateOf(application.receivedCallback) }
     var interviewMode by remember(application.id) { mutableStateOf(application.interviewMode) }
+    var interviewAt by remember(application.id) { mutableStateOf(application.interviewAt) }
+    var interviewLocation by remember(application.id) { mutableStateOf(application.interviewLocation.orEmpty()) }
     var followUpDueAt by remember(application.id) { mutableStateOf(application.followUpDueAt) }
     var notes by remember(application.id) { mutableStateOf(application.notes.orEmpty()) }
 
-    val dateFormatter = remember { DateTimeFormatter.ofPattern("MMM d, yyyy") }
+    var showInterviewDatePicker by remember { mutableStateOf(false) }
+    var showInterviewTimePicker by remember { mutableStateOf(false) }
+
+    val dateFormatter = remember { DateTimeFormatter.ofPattern("EEE, MMM d, yyyy") }
+    val timeFormatter = remember { DateTimeFormatter.ofPattern("h:mm a") }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -120,7 +142,7 @@ fun ApplicationDetailSheet(
                 )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "Interview Format",
                     style = MaterialTheme.typography.labelLarge,
@@ -133,13 +155,76 @@ fun ApplicationDetailSheet(
                             selected = interviewMode == mode,
                             onClick = {
                                 interviewMode = mode
-                                if (mode != InterviewMode.NONE && stage == ApplicationStage.APPLIED) {
-                                    stage = ApplicationStage.INTERVIEW
+                                if (mode != InterviewMode.NONE) {
+                                    if (stage == ApplicationStage.APPLIED || stage == ApplicationStage.CALLBACK) {
+                                        stage = ApplicationStage.INTERVIEW
+                                    }
+                                    if (interviewAt == null) {
+                                        interviewAt = ZonedDateTime.now(zoneId)
+                                            .plusDays(2)
+                                            .withHour(10)
+                                            .withMinute(0)
+                                            .withSecond(0)
+                                            .toInstant()
+                                            .toEpochMilli()
+                                    }
                                 }
                             },
                             label = { Text(mode.displayName) }
                         )
                     }
+                }
+
+                if (interviewMode != InterviewMode.NONE) {
+                    val zoned = Instant.ofEpochMilli(interviewAt ?: System.currentTimeMillis())
+                        .atZone(zoneId)
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { showInterviewDatePicker = true },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CalendarToday,
+                                contentDescription = null,
+                                modifier = Modifier.padding(end = 6.dp)
+                            )
+                            Text(zoned.format(dateFormatter), style = MaterialTheme.typography.labelMedium)
+                        }
+
+                        OutlinedButton(
+                            onClick = { showInterviewTimePicker = true },
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AccessTime,
+                                contentDescription = null,
+                                modifier = Modifier.padding(end = 6.dp)
+                            )
+                            Text(zoned.format(timeFormatter), style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = interviewLocation,
+                        onValueChange = { interviewLocation = it },
+                        label = {
+                            Text(
+                                if (interviewMode == InterviewMode.ONLINE) {
+                                    "Platform / Link (e.g. Google Meet, Teams)"
+                                } else {
+                                    "Address / Office Floor"
+                                }
+                            )
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
 
@@ -152,7 +237,7 @@ fun ApplicationDetailSheet(
                 )
                 val statusText = followUpDueAt?.let { due ->
                     val formatted = Instant.ofEpochMilli(due)
-                        .atZone(ZoneId.systemDefault())
+                        .atZone(zoneId)
                         .toLocalDate()
                         .format(dateFormatter)
                     "Scheduled for $formatted"
@@ -225,7 +310,15 @@ fun ApplicationDetailSheet(
 
             Button(
                 onClick = {
-                    onSaveChanges(stage, receivedCallback, interviewMode, followUpDueAt, notes)
+                    onSaveChanges(
+                        stage,
+                        receivedCallback,
+                        interviewMode,
+                        interviewAt,
+                        interviewLocation,
+                        followUpDueAt,
+                        notes
+                    )
                 },
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
@@ -255,5 +348,74 @@ fun ApplicationDetailSheet(
 
             Spacer(modifier = Modifier.height(12.dp))
         }
+    }
+
+    if (showInterviewDatePicker) {
+        val currentMillis = interviewAt ?: System.currentTimeMillis()
+        val pickerState = rememberDatePickerState(initialSelectedDateMillis = currentMillis)
+        DatePickerDialog(
+            onDismissRequest = { showInterviewDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pickerState.selectedDateMillis?.let { pickedUtcMillis ->
+                            val pickedDate = Instant.ofEpochMilli(pickedUtcMillis)
+                                .atZone(ZoneId.of("UTC"))
+                                .toLocalDate()
+                            val existingTime = Instant.ofEpochMilli(currentMillis)
+                                .atZone(zoneId)
+                                .toLocalTime()
+                            interviewAt = ZonedDateTime.of(pickedDate, existingTime, zoneId)
+                                .toInstant()
+                                .toEpochMilli()
+                        }
+                        showInterviewDatePicker = false
+                    }
+                ) {
+                    Text("Confirm")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showInterviewDatePicker = false }) {
+                    Text("Cancel")
+                }
+            }
+        ) {
+            DatePicker(state = pickerState)
+        }
+    }
+
+    if (showInterviewTimePicker) {
+        val currentZoned = Instant.ofEpochMilli(interviewAt ?: System.currentTimeMillis())
+            .atZone(zoneId)
+        val timeState = rememberTimePickerState(
+            initialHour = currentZoned.hour,
+            initialMinute = currentZoned.minute,
+            is24Hour = false
+        )
+        AlertDialog(
+            onDismissRequest = { showInterviewTimePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val updatedTime = LocalTime.of(timeState.hour, timeState.minute)
+                        interviewAt = ZonedDateTime.of(currentZoned.toLocalDate(), updatedTime, zoneId)
+                            .toInstant()
+                            .toEpochMilli()
+                        showInterviewTimePicker = false
+                    }
+                ) {
+                    Text("Confirm")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showInterviewTimePicker = false }) {
+                    Text("Cancel")
+                }
+            },
+            text = {
+                TimePicker(state = timeState)
+            }
+        )
     }
 }

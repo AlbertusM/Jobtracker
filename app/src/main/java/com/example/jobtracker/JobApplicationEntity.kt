@@ -49,6 +49,9 @@ data class JobApplicationEntity(
     @ColumnInfo(name = "interview_at")
     val interviewAt: Long? = null,
 
+    @ColumnInfo(name = "interview_location")
+    val interviewLocation: String? = null,
+
     @ColumnInfo(name = "follow_up_due_at")
     val followUpDueAt: Long? = null,
 

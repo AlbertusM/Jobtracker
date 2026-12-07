@@ -10,6 +10,7 @@ import com.jobtracker.data.local.entity.ApplicationStage
 import com.jobtracker.data.local.entity.InterviewMode
 import com.jobtracker.data.local.entity.JobApplicationEntity
 import com.jobtracker.data.repository.JobApplicationRepository
+import com.jobtracker.domain.AttentionReason
 import com.jobtracker.domain.InsightsCalculator
 import com.jobtracker.domain.ReminderEvaluator
 import com.jobtracker.domain.model.ApplicationStats
@@ -59,6 +60,7 @@ class DashboardViewModel(
         val statusMsg = values[8] as String?
 
         val attentionItems = ReminderEvaluator.evaluate(allApps)
+        val attentionById = attentionItems.associateBy { it.application.id }
         val insights = InsightsCalculator.calculate(allApps)
 
         val filtered = allApps.filter { app ->
@@ -72,6 +74,10 @@ class DashboardViewModel(
                 QuickFilter.CALLBACKS -> app.receivedCallback || app.stage == ApplicationStage.CALLBACK
                 QuickFilter.INTERVIEWS -> app.interviewMode != InterviewMode.NONE ||
                         app.stage == ApplicationStage.INTERVIEW
+                QuickFilter.FOLLOW_UP_DUE ->
+                    attentionById[app.id]?.reason == AttentionReason.FOLLOW_UP_DUE
+                QuickFilter.STALE_14D ->
+                    attentionById[app.id]?.reason == AttentionReason.STALE_14_DAYS
             }
 
             val matchesSource = sourceFilter == null || app.source == sourceFilter
@@ -157,6 +163,8 @@ class DashboardViewModel(
         stage: ApplicationStage,
         receivedCallback: Boolean,
         interviewMode: InterviewMode,
+        interviewAt: Long?,
+        interviewLocation: String?,
         followUpDueAt: Long?,
         notes: String?
     ) {
@@ -166,6 +174,8 @@ class DashboardViewModel(
                 stage = stage,
                 receivedCallback = receivedCallback,
                 interviewMode = interviewMode,
+                interviewAt = interviewAt,
+                interviewLocation = interviewLocation,
                 followUpDueAt = followUpDueAt,
                 notes = notes
             )

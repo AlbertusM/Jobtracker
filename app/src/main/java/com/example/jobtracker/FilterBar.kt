@@ -26,7 +26,9 @@ import com.jobtracker.data.local.entity.ApplicationSource
 enum class QuickFilter(val label: String) {
     ALL("All"),
     CALLBACKS("Callbacks"),
-    INTERVIEWS("Interviews")
+    INTERVIEWS("Interviews"),
+    FOLLOW_UP_DUE("Follow-Up Due"),
+    STALE_14D("14d+")
 }
 
 @Composable
@@ -69,7 +71,6 @@ fun FilterBar(
             modifier = Modifier.fillMaxWidth()
         )
 
-        // Row 1: Status filters
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -91,7 +92,6 @@ fun FilterBar(
             }
         }
 
-        // Row 2: Source platform filters
         Row(
             modifier = Modifier
                 .fillMaxWidth()
