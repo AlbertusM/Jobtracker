@@ -9,17 +9,28 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material3.Button
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -27,6 +38,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.jobtracker.data.local.entity.ApplicationSource
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -42,11 +57,25 @@ fun LogApplicationSheet(
     ) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val zoneId = remember { ZoneId.systemDefault() }
+    val todayStartMillis = remember {
+        LocalDate.now(zoneId).atStartOfDay(zoneId).toInstant().toEpochMilli()
+    }
+
     var roleTitle by remember { mutableStateOf("") }
     var companyName by remember { mutableStateOf("") }
     var selectedSource by remember { mutableStateOf(ApplicationSource.LINKEDIN) }
+    var appliedAtMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var showDatePicker by remember { mutableStateOf(false) }
     var jobUrl by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
+
+    val dateLabel = remember(appliedAtMillis) {
+        Instant.ofEpochMilli(appliedAtMillis)
+            .atZone(zoneId)
+            .toLocalDate()
+            .format(DateTimeFormatter.ofPattern("EEE, MMM d, yyyy"))
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -57,6 +86,7 @@ fun LogApplicationSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -84,6 +114,19 @@ fun LogApplicationSheet(
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             )
+
+            OutlinedButton(
+                onClick = { showDatePicker = true },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.CalendarToday,
+                    contentDescription = null,
+                    modifier = Modifier.padding(end = 8.dp)
+                )
+                Text("Applied Date: $dateLabel")
+            }
 
             Text(
                 text = "Applied Via",
@@ -132,7 +175,7 @@ fun LogApplicationSheet(
                         roleTitle,
                         companyName,
                         selectedSource,
-                        System.currentTimeMillis(),
+                        appliedAtMillis,
                         jobUrl,
                         notes
                     )
@@ -151,6 +194,43 @@ fun LogApplicationSheet(
             }
 
             Spacer(modifier = Modifier.height(12.dp))
+        }
+    }
+
+    if (showDatePicker) {
+        val pickerState = rememberDatePickerState(initialSelectedDateMillis = appliedAtMillis)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pickerState.selectedDateMillis?.let { pickedUtcMillis ->
+                            val pickedLocalDate = Instant.ofEpochMilli(pickedUtcMillis)
+                                .atZone(ZoneId.of("UTC"))
+                                .toLocalDate()
+                            val chosenStart = pickedLocalDate
+                                .atStartOfDay(zoneId)
+                                .toInstant()
+                                .toEpochMilli()
+                            appliedAtMillis = if (chosenStart == todayStartMillis) {
+                                System.currentTimeMillis()
+                            } else {
+                                chosenStart
+                            }
+                        }
+                        showDatePicker = false
+                    }
+                ) {
+                    Text("Confirm")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Cancel")
+                }
+            }
+        ) {
+            DatePicker(state = pickerState)
         }
     }
 }

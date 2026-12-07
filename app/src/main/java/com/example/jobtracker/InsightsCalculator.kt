@@ -4,11 +4,21 @@ import com.jobtracker.data.local.entity.ApplicationSource
 import com.jobtracker.data.local.entity.ApplicationStage
 import com.jobtracker.data.local.entity.InterviewMode
 import com.jobtracker.data.local.entity.JobApplicationEntity
+import java.time.Instant
+import java.time.YearMonth
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 data class SourceBreakdownItem(
     val source: ApplicationSource,
     val count: Int,
     val shareFraction: Float
+)
+
+data class MonthlyHistoryItem(
+    val yearMonth: YearMonth,
+    val label: String,
+    val count: Int
 )
 
 data class ApplicationInsights(
@@ -20,12 +30,18 @@ data class ApplicationInsights(
     val closedCount: Int = 0,
     val callbackRatePercent: Int = 0,
     val interviewRatePercent: Int = 0,
-    val sourceBreakdown: List<SourceBreakdownItem> = emptyList()
+    val sourceBreakdown: List<SourceBreakdownItem> = emptyList(),
+    val monthlyHistory: List<MonthlyHistoryItem> = emptyList()
 )
 
 object InsightsCalculator {
 
-    fun calculate(applications: List<JobApplicationEntity>): ApplicationInsights {
+    private val monthFormatter = DateTimeFormatter.ofPattern("MMMM yyyy")
+
+    fun calculate(
+        applications: List<JobApplicationEntity>,
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): ApplicationInsights {
         val total = applications.size
         if (total == 0) return ApplicationInsights()
 
@@ -53,6 +69,22 @@ object InsightsCalculator {
             }
             .sortedByDescending { it.count }
 
+        val history = applications
+            .groupBy { app ->
+                YearMonth.from(
+                    Instant.ofEpochMilli(app.appliedAt).atZone(zoneId).toLocalDate()
+                )
+            }
+            .entries
+            .sortedByDescending { it.key }
+            .map { (ym, list) ->
+                MonthlyHistoryItem(
+                    yearMonth = ym,
+                    label = ym.format(monthFormatter),
+                    count = list.size
+                )
+            }
+
         return ApplicationInsights(
             totalCount = total,
             callbackCount = callbacks,
@@ -62,7 +94,8 @@ object InsightsCalculator {
             closedCount = closed,
             callbackRatePercent = ((callbacks * 100.0) / total).toInt(),
             interviewRatePercent = ((interviews * 100.0) / total).toInt(),
-            sourceBreakdown = breakdown
+            sourceBreakdown = breakdown,
+            monthlyHistory = history
         )
     }
 }
